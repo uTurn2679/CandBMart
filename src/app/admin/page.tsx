@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/Navbar";
+import AdminTopBar from "@/components/admin/AdminTopBar";
+import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
+import CustomersManagement from "@/components/admin/CustomersManagement";
 import { useAuth } from "@/context/AuthContext";
 import {
   ListOrdered,
@@ -22,16 +24,16 @@ import {
   Bell,
   AlertTriangle,
   Boxes,
-  TrendingUp
+  TrendingUp,
+  Users
 } from "lucide-react";
-import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 
 export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
-  // Tab navigation: "ANALYTICS" | "ORDERS" | "COUPONS" | "SETTINGS" | "PRODUCTS" | "OFFER_ZONE"
-  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "COUPONS" | "SETTINGS" | "PRODUCTS" | "OFFER_ZONE">("ANALYTICS");
+  // Tab navigation: "ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE"
+  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE">("ANALYTICS");
 
   // General Category reference list
   const [categories, setCategories] = useState<any[]>([]);
@@ -706,12 +708,11 @@ export default function AdminDashboard() {
 
   if (authLoading || !user || user.role !== "ADMIN") {
     return (
-      <div className="flex flex-col min-h-screen bg-zinc-50 dark:bg-zinc-950">
-        <Navbar />
+      <div className="flex flex-col min-h-screen bg-zinc-950 text-white">
         <div className="flex-1 flex items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <div className="w-10 h-10 border-4 border-brand-orange border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs font-bold text-zinc-500">Authenticating admin session...</p>
+            <p className="text-xs font-bold text-zinc-400">Authenticating admin session...</p>
           </div>
         </div>
       </div>
@@ -724,7 +725,15 @@ export default function AdminDashboard() {
 
   return (
     <div className="flex flex-col min-h-screen bg-zinc-50 dark:bg-zinc-950">
-      <Navbar />
+      <AdminTopBar
+        pendingOrdersCount={orders.filter((o) => o.orderStatus === "PENDING").length}
+        lowStockCount={lowStockProductsList.length}
+        onOpenOrders={() => setActiveTab("ORDERS")}
+        onOpenLowStock={() => {
+          setActiveTab("PRODUCTS");
+          setProductStockFilter("LOW_STOCK");
+        }}
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full flex flex-col gap-6">
         
@@ -818,67 +827,88 @@ export default function AdminDashboard() {
         )}
 
         {/* Navigation tabs */}
-        <div className="flex gap-4 border-b border-zinc-150 dark:border-zinc-850 overflow-x-auto scrollbar-none shrink-0">
+        <div className="flex gap-2 border-b border-zinc-200 dark:border-zinc-800 overflow-x-auto scrollbar-none shrink-0 pb-2">
           <button
             onClick={() => setActiveTab("ANALYTICS")}
-            className={`pb-3 text-xs font-bold border-b-2 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
               activeTab === "ANALYTICS"
-                ? "border-brand-orange text-brand-orange"
-                : "border-transparent text-zinc-400 hover:text-zinc-600"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
             }`}
           >
             <TrendingUp size={16} />
-            <span>অ্যানালিটিক্স ও লাভ-ক্ষতি (Analytics & Profit)</span>
+            <span>ড্যাশবোর্ড ও সেলস রিপোর্ট (Dashboard)</span>
           </button>
 
           <button
             onClick={() => setActiveTab("ORDERS")}
-            className={`pb-3 text-xs font-bold border-b-2 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
               activeTab === "ORDERS"
-                ? "border-brand-orange text-brand-orange"
-                : "border-transparent text-zinc-400 hover:text-zinc-600"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
             }`}
           >
             <ListOrdered size={16} />
-            <span>Orders Listings</span>
+            <span>অর্ডার ও ডেলিভারি (Orders)</span>
+            {orders.filter((o) => o.orderStatus === "PENDING").length > 0 && (
+              <span className="bg-red-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black">
+                {orders.filter((o) => o.orderStatus === "PENDING").length}
+              </span>
+            )}
           </button>
-          
+
+          <button
+            onClick={() => setActiveTab("CUSTOMERS")}
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+              activeTab === "CUSTOMERS"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+            }`}
+          >
+            <Users size={16} />
+            <span>কাস্টমার ইনফরমেশন (Customers)</span>
+          </button>
+
           <button
             onClick={() => setActiveTab("PRODUCTS")}
-            className={`pb-3 text-xs font-bold border-b-2 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
               activeTab === "PRODUCTS"
-                ? "border-brand-orange text-brand-orange"
-                : "border-transparent text-zinc-400 hover:text-zinc-600"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
             }`}
           >
             <ClipboardList size={16} />
-            <span>Products Manager</span>
+            <span>প্রোডাক্ট ও ইনভেন্টরি কন্ট্রোল (Products)</span>
+            {lowStockProductsList.length > 0 && (
+              <span className="bg-amber-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black">
+                {lowStockProductsList.length}
+              </span>
+            )}
           </button>
 
           <button
             onClick={() => setActiveTab("COUPONS")}
-            className={`pb-3 text-xs font-bold border-b-2 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
               activeTab === "COUPONS"
-                ? "border-brand-orange text-brand-orange"
-                : "border-transparent text-zinc-400 hover:text-zinc-600"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
             }`}
           >
             <Percent size={16} />
-            <span>Coupon Manager</span>
+            <span>কুপন ও ছাড় (Coupons)</span>
           </button>
-          
+
           <button
             onClick={() => setActiveTab("SETTINGS")}
-            className={`pb-3 text-xs font-bold border-b-2 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
               activeTab === "SETTINGS"
-                ? "border-brand-orange text-brand-orange"
-                : "border-transparent text-zinc-400 hover:text-zinc-600"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
             }`}
           >
             <Settings size={16} />
-            <span>Shipping & Notifications</span>
+            <span>সিস্টেম ও নোটিফিকেশন (Settings)</span>
           </button>
-          
         </div>
 
         {/* ================================== TAB 0: ANALYTICS & PROFIT ================================== */}
@@ -1169,6 +1199,15 @@ export default function AdminDashboard() {
             </div>
 
           </div>
+        )}
+
+        {/* ================================== TAB 1.5: CUSTOMERS MANAGEMENT ================================== */}
+        {activeTab === "CUSTOMERS" && (
+          <CustomersManagement
+            onSelectOrder={() => {
+              setActiveTab("ORDERS");
+            }}
+          />
         )}
 
         {/* ================================== TAB 2: PRODUCTS MANAGER (NEW) ================================== */}
