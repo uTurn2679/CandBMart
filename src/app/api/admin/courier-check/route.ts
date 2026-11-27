@@ -83,8 +83,8 @@ export async function GET(request: Request) {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-        // Steadfast's official live API endpoint is hosted on portal.packzy.com
-        const sfRes = await fetch(`https://portal.packzy.com/api/v1/fraud_check/${phone}`, {
+        // Steadfast's active live score API endpoint returns real delivered_count & cancelled_count across Bangladesh
+        const sfRes = await fetch(`https://portal.packzy.com/api/v1/fraud_check/score/${phone}`, {
           method: "GET",
           headers: {
             "Api-Key": steadfastApiKey,
@@ -99,10 +99,10 @@ export async function GET(request: Request) {
 
         if (sfRes.ok) {
           const sfJson = await sfRes.json();
-          // Steadfast typically returns: { status: 200, total_parcels: X, total_delivered: Y, total_cancelled: Z }
-          const total = parseInt(sfJson.total_parcels ?? sfJson.total ?? sfJson.data?.total_parcels ?? 0, 10);
-          const delivered = parseInt(sfJson.total_delivered ?? sfJson.success ?? sfJson.data?.total_delivered ?? 0, 10);
-          const cancelled = parseInt(sfJson.total_cancelled ?? sfJson.cancelled ?? sfJson.data?.total_cancelled ?? 0, 10);
+          // Steadfast score endpoint returns: { delivered_count, cancelled_count, delivery_ratio, return_ratio, total_reports }
+          const delivered = parseInt(sfJson.delivered_count ?? sfJson.total_delivered ?? sfJson.success ?? 0, 10);
+          const cancelled = parseInt(sfJson.cancelled_count ?? sfJson.total_cancelled ?? sfJson.cancelled ?? 0, 10);
+          const total = delivered + cancelled;
 
           steadfastData = {
             checked: true,
