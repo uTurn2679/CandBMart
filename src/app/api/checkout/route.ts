@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { sendOrderNotification } from "@/lib/notifications";
+import { sendOrderNotification, sendLowStockAlert, LowStockAlertItem } from "@/lib/notifications";
 
 export async function POST(request: Request) {
   try {
@@ -47,6 +47,28 @@ export async function POST(request: Request) {
     const result = await prisma.$transaction(async (tx) => {
       let subtotal = 0;
       const orderItemsData = [];
+      const lowStockAlertItems: LowStockAlertItem[] = [];
+
+      // Load settings (shipping & low stock threshold)
+      const settings = await tx.systemSetting.findMany({
+        where: {
+          key: {
+            in: [
+              "DELIVERY_CHARGE_INSIDE_DHAKA",
+              "DELIVERY_CHARGE_OUTSIDE_DHAKA",
+              "FREE_DELIVERY_THRESHOLD",
+              "LOW_STOCK_THRESHOLD",
+            ],
+          },
+        },
+      });
+
+      const config = {
+        insideDhaka: parseFloat(settings.find((s) => s.key === "DELIVERY_CHARGE_INSIDE_DHAKA")?.value || "60"),
+        outsideDhaka: parseFloat(settings.find((s) => s.key === "DELIVERY_CHARGE_OUTSIDE_DHAKA")?.value || "120"),
+        freeThreshold: parseFloat(settings.find((s) => s.key === "FREE_DELIVERY_THRESHOLD")?.value || "2000"),
+        lowStockThreshold: parseInt(settings.find((s) => s.key === "LOW_STOCK_THRESHOLD")?.value || "5", 10),
+      };
 
       // A. Verify stock, lock products, and calculate subtotal
       for (const item of items) {
@@ -64,16 +86,28 @@ export async function POST(request: Request) {
         }
 
         // Deduct variant stock
-        await tx.productVariant.update({
+        const updatedVariant = await tx.productVariant.update({
           where: { id: item.variantId },
           data: { stockQuantity: { decrement: item.quantity } },
         });
 
         // Deduct general product stock
-        await tx.product.update({
+        const updatedProduct = await tx.product.update({
           where: { id: item.productId },
           data: { stockQuantity: { decrement: item.quantity } },
         });
+
+        const effectiveRemaining = Math.min(updatedVariant.stockQuantity, updatedProduct.stockQuantity);
+        if (effectiveRemaining <= config.lowStockThreshold) {
+          lowStockAlertItems.push({
+            productId: item.productId,
+            productName: variant.product.name,
+            sku: variant.sku || variant.product.sku,
+            variantName: variant.variantName,
+            remainingStock: effectiveRemaining,
+            threshold: config.lowStockThreshold,
+          });
+        }
 
         const unitPrice = variant.priceOverride !== null ? variant.priceOverride : variant.product.price;
         const totalPrice = unitPrice * item.quantity;
@@ -89,21 +123,6 @@ export async function POST(request: Request) {
           totalPrice,
         });
       }
-
-      // B. Load Dynamic Settings
-      const settings = await tx.systemSetting.findMany({
-        where: {
-          key: {
-            in: ["DELIVERY_CHARGE_INSIDE_DHAKA", "DELIVERY_CHARGE_OUTSIDE_DHAKA", "FREE_DELIVERY_THRESHOLD"],
-          },
-        },
-      });
-
-      const config = {
-        insideDhaka: parseFloat(settings.find((s) => s.key === "DELIVERY_CHARGE_INSIDE_DHAKA")?.value || "60"),
-        outsideDhaka: parseFloat(settings.find((s) => s.key === "DELIVERY_CHARGE_OUTSIDE_DHAKA")?.value || "120"),
-        freeThreshold: parseFloat(settings.find((s) => s.key === "FREE_DELIVERY_THRESHOLD")?.value || "2000"),
-      };
 
       // C. Calculate delivery fee
       const isFreeDelivery = subtotal >= config.freeThreshold;
@@ -207,15 +226,17 @@ export async function POST(request: Request) {
         },
       });
 
-      return order;
+      return { order, lowStockAlertItems };
     });
+
+    const { order, lowStockAlertItems } = result;
 
     // 3. Send Telegram + WhatsApp Notification
     try {
       const telegramBotToken = "8790672203:AAESKrieWtqUf22QevTM9ARLai5qyLXbc5M";
       const telegramChatId = "7020994515";
       if (telegramBotToken && telegramChatId) {
-        const message = encodeURIComponent(`🛒 New Order Received!\n\nOrder No: ${result.orderNumber}\nCustomer: ${customerName}\nPhone: ${customerPhone}\nTotal: ${result.totalAmount} TK\nPayment: ${paymentMethod}\n\nPlease check the admin panel for details.`);
+        const message = encodeURIComponent(`🛒 New Order Received!\n\nOrder No: ${order.orderNumber}\nCustomer: ${customerName}\nPhone: ${customerPhone}\nTotal: ${order.totalAmount} TK\nPayment: ${paymentMethod}\n\nPlease check the admin panel for details.`);
         const url = `https://api.telegram.org/bot${telegramBotToken}/sendMessage?chat_id=${telegramChatId}&text=${message}`;
         await fetch(url).catch(err => console.error("Telegram Fetch Error:", err));
       }
@@ -228,7 +249,7 @@ export async function POST(request: Request) {
       const waPhone = process.env.WHATSAPP_PHONE || "8801743690402";
       const waApiKey = process.env.WHATSAPP_CALLMEBOT_APIKEY || "";
       if (waPhone && waApiKey) {
-        const waMsg = encodeURIComponent(`🛒 নতুন অর্ডার!\n\nঅর্ডার নং: ${result.orderNumber}\nনাম: ${customerName}\nফোন: ${customerPhone}\nমোট: ${result.totalAmount} TK\nপেমেন্ট: ${paymentMethod}\nঠিকানা: ${deliveryAddress}`);
+        const waMsg = encodeURIComponent(`🛒 নতুন অর্ডার!\n\nঅর্ডার নং: ${order.orderNumber}\nনাম: ${customerName}\nফোন: ${customerPhone}\nমোট: ${order.totalAmount} TK\nপেমেন্ট: ${paymentMethod}\nঠিকানা: ${deliveryAddress}`);
         const waUrl = `https://api.callmebot.com/whatsapp.php?phone=${waPhone}&text=${waMsg}&apikey=${waApiKey}`;
         await fetch(waUrl).catch(err => console.error("WhatsApp Fetch Error:", err));
       }
@@ -237,33 +258,40 @@ export async function POST(request: Request) {
     }
 
     // Sync user email if previously empty
-    if (user && result.customerEmail && !user.email) {
+    if (user && order.customerEmail && !user.email) {
       await prisma.user.update({
         where: { id: user.id },
-        data: { email: result.customerEmail },
+        data: { email: order.customerEmail },
       }).catch((err) => console.error("Failed to sync user email:", err));
     }
 
     // 5. Automated Customer Notification (SMS / Email)
     try {
       await sendOrderNotification({
-        orderNumber: result.orderNumber,
-        customerName: result.customerName,
-        customerPhone: result.customerPhone,
-        customerEmail: result.customerEmail || user?.email || null,
-        totalAmount: result.totalAmount,
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerEmail: order.customerEmail || user?.email || null,
+        totalAmount: order.totalAmount,
         status: "CONFIRMED",
       });
     } catch (e) {
       console.error("Failed to send customer notification:", e);
     }
 
+    // 6. Automated Low Stock Alert (to Admin)
+    if (lowStockAlertItems && lowStockAlertItems.length > 0) {
+      sendLowStockAlert(lowStockAlertItems).catch((e) =>
+        console.error("Failed to send low stock alert:", e)
+      );
+    }
+
     return NextResponse.json({
       success: true,
       message: "Order placed successfully.",
-      orderId: result.id,
-      orderNumber: result.orderNumber,
-      totalAmount: result.totalAmount,
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      totalAmount: order.totalAmount,
     });
   } catch (error: any) {
     console.error("Checkout transaction error:", error);

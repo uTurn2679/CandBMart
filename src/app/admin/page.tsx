@@ -19,7 +19,9 @@ import {
   Edit,
   ClipboardList,
   Tags,
-  Bell
+  Bell,
+  AlertTriangle,
+  Boxes
 } from "lucide-react";
 
 export default function AdminDashboard() {
@@ -88,6 +90,19 @@ export default function AdminDashboard() {
   const [testEmailResult, setTestEmailResult] = useState<{ success?: boolean; message?: string; error?: string } | null>(null);
   const [settingsError, setSettingsError] = useState("");
   const [settingsSuccess, setSettingsSuccess] = useState("");
+
+  // Low Stock Notification & Inventory states
+  const [lowStockAlertEnabled, setLowStockAlertEnabled] = useState(true);
+  const [lowStockThreshold, setLowStockThreshold] = useState("5");
+  const [adminAlertEmail, setAdminAlertEmail] = useState("");
+  const [testStockAlertLoading, setTestStockAlertLoading] = useState(false);
+  const [testStockAlertResult, setTestStockAlertResult] = useState<{ success?: boolean; message?: string; error?: string } | null>(null);
+
+  // Products stock filter & quick restock
+  const [productStockFilter, setProductStockFilter] = useState<"ALL" | "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK">("ALL");
+  const [quickRestockProduct, setQuickRestockProduct] = useState<any>(null);
+  const [quickRestockQty, setQuickRestockQty] = useState("");
+  const [quickRestockLoading, setQuickRestockLoading] = useState(false);
 
   // Products Tab states
   const [adminProducts, setAdminProducts] = useState<any[]>([]);
@@ -267,6 +282,9 @@ export default function AdminDashboard() {
         setSmtpUser(data.settings.SMTP_USER || "");
         setSmtpPass(data.settings.SMTP_PASS || "");
         setSmtpFromEmail(data.settings.SMTP_FROM_EMAIL || "");
+        setLowStockAlertEnabled(data.settings.LOW_STOCK_ALERT_ENABLED !== "false");
+        setLowStockThreshold(data.settings.LOW_STOCK_THRESHOLD || "5");
+        setAdminAlertEmail(data.settings.ADMIN_ALERT_EMAIL || data.settings.SMTP_USER || "22cseahsanhabib@gmail.com");
       }
     } catch (e) {
       console.error("Failed to load settings");
@@ -445,6 +463,51 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleSendTestStockAlert = async () => {
+    setTestStockAlertLoading(true);
+    setTestStockAlertResult(null);
+    try {
+      const res = await fetch("/api/admin/stock-alerts/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetEmail: adminAlertEmail || smtpUser || "22cseahsanhabib@gmail.com" }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setTestStockAlertResult({ success: true, message: data.message });
+      } else {
+        setTestStockAlertResult({ success: false, error: data.error || "Failed to send test alert" });
+      }
+    } catch (err: any) {
+      setTestStockAlertResult({ success: false, error: err.message || "Network error" });
+    } finally {
+      setTestStockAlertLoading(false);
+    }
+  };
+
+  const handleQuickRestock = async (productId: string, newStock: number) => {
+    setQuickRestockLoading(true);
+    try {
+      const res = await fetch(`/api/admin/products/${productId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stockQuantity: newStock }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setQuickRestockProduct(null);
+        setQuickRestockQty("");
+        loadAdminProducts();
+      } else {
+        alert(data.error || "Failed to update stock");
+      }
+    } catch (e) {
+      alert("Error updating product stock");
+    } finally {
+      setQuickRestockLoading(false);
+    }
+  };
+
   // Update System settings
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -479,6 +542,9 @@ export default function AdminDashboard() {
           SMTP_USER: smtpUser,
           SMTP_PASS: smtpPass,
           SMTP_FROM_EMAIL: smtpFromEmail,
+          LOW_STOCK_ALERT_ENABLED: lowStockAlertEnabled ? "true" : "false",
+          LOW_STOCK_THRESHOLD: lowStockThreshold,
+          ADMIN_ALERT_EMAIL: adminAlertEmail,
         }),
       });
       const data = await res.json();
@@ -646,6 +712,10 @@ export default function AdminDashboard() {
     );
   }
 
+  const currentThreshold = parseInt(lowStockThreshold, 10) || 5;
+  const lowStockProductsList = adminProducts.filter((p) => p.stockQuantity <= currentThreshold);
+  const outOfStockCount = adminProducts.filter((p) => p.stockQuantity <= 0).length;
+
   return (
     <div className="flex flex-col min-h-screen bg-zinc-50 dark:bg-zinc-950">
       <Navbar />
@@ -658,30 +728,88 @@ export default function AdminDashboard() {
             <h1 className="text-2xl font-black text-zinc-905 dark:text-white flex items-center gap-3">
               Admin Operations Console
               
-              {/* Notification Bell */}
-              <button 
-                onClick={() => setActiveTab("ORDERS")}
-                className="relative p-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full hover:bg-zinc-50 dark:hover:bg-zinc-800 transition shadow-sm"
-                title="New Orders"
-              >
-                <Bell size={18} className="text-zinc-600 dark:text-zinc-300" />
-                {orders.filter(o => o.orderStatus === "PENDING").length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center animate-pulse shadow-sm">
-                    {orders.filter(o => o.orderStatus === "PENDING").length}
-                  </span>
+              {/* Notification & Alert Badges */}
+              <div className="flex items-center gap-2">
+                <button 
+                  onClick={() => setActiveTab("ORDERS")}
+                  className="relative p-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full hover:bg-zinc-50 dark:hover:bg-zinc-800 transition shadow-sm"
+                  title="New Orders"
+                >
+                  <Bell size={18} className="text-zinc-600 dark:text-zinc-300" />
+                  {orders.filter(o => o.orderStatus === "PENDING").length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center animate-pulse shadow-sm">
+                      {orders.filter(o => o.orderStatus === "PENDING").length}
+                    </span>
+                  )}
+                </button>
+
+                {lowStockProductsList.length > 0 && (
+                  <button 
+                    onClick={() => {
+                      setActiveTab("PRODUCTS");
+                      setProductStockFilter("LOW_STOCK");
+                    }}
+                    className="relative p-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-full hover:bg-amber-100 dark:hover:bg-amber-900/40 transition shadow-sm"
+                    title={`${lowStockProductsList.length}টি পণ্যের স্টক কম!`}
+                  >
+                    <AlertTriangle size={18} className="text-amber-600 dark:text-amber-400" />
+                    <span className="absolute -top-1 -right-1 bg-amber-500 text-white text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center animate-pulse shadow-sm">
+                      {lowStockProductsList.length}
+                    </span>
+                  </button>
                 )}
-              </button>
+              </div>
             </h1>
             <p className="text-xs text-zinc-400 mt-1 font-semibold">Manage orders, catalog uploads, coupons, shipping, and automated notifications</p>
           </div>
           
           {/* Quick Stats overview */}
-          <div className="flex items-center gap-4 text-xs font-bold text-zinc-500">
+          <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-zinc-500">
             <span>Total Orders: <strong className="text-zinc-905 dark:text-white">{orders.length}</strong></span>
             <span>Active Products: <strong className="text-zinc-905 dark:text-white">{adminProducts.filter(p => p.isActive).length}</strong></span>
             <span>Active Coupons: <strong className="text-zinc-905 dark:text-white">{coupons.filter(c => c.isActive).length}</strong></span>
+            <span className="flex items-center gap-1">
+              স্টক সতর্কতা:{" "}
+              <strong className={lowStockProductsList.length > 0 ? "text-amber-500 font-extrabold flex items-center gap-0.5" : "text-zinc-905 dark:text-white"}>
+                {lowStockProductsList.length > 0 && <AlertTriangle size={12} className="inline text-amber-500" />}
+                {lowStockProductsList.length} টি
+              </strong>
+            </span>
           </div>
         </div>
+
+        {/* Low Stock Urgent Warning Banner */}
+        {lowStockProductsList.length > 0 && (
+          <div className="bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <AlertTriangle size={20} />
+              </div>
+              <div>
+                <h3 className="text-xs font-black text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                  <span>ইনভেন্টরি সতর্কতা: {lowStockProductsList.length}টি পণ্যের স্টক আশঙ্কাজনকভাবে কমে গেছে!</span>
+                  {outOfStockCount > 0 && (
+                    <span className="bg-rose-500 text-white text-[9px] px-2 py-0.5 rounded-full font-bold">
+                      {outOfStockCount} টি স্টক শেষ
+                    </span>
+                  )}
+                </h3>
+                <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 font-medium">
+                  গ্রাহকদের অর্ডার যেন বাতিল না হয়, সে লক্ষ্যে অবিলম্বে পণ্যগুলো রিস্টক করুন।
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setActiveTab("PRODUCTS");
+                setProductStockFilter("LOW_STOCK");
+              }}
+              className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold px-3.5 py-2 rounded-xl transition shadow-sm whitespace-nowrap self-stretch sm:self-auto text-center"
+            >
+              পণ্যগুলো দেখুন (View & Restock) ➔
+            </button>
+          </div>
+        )}
 
         {/* Navigation tabs */}
         <div className="flex gap-4 border-b border-zinc-150 dark:border-zinc-850 overflow-x-auto scrollbar-none shrink-0">
@@ -1053,6 +1181,62 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
+              {/* Stock Filter Pills */}
+              <div className="flex flex-wrap items-center gap-2 pt-1 pb-1">
+                <button
+                  type="button"
+                  onClick={() => setProductStockFilter("ALL")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    productStockFilter === "ALL"
+                      ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-sm"
+                      : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+                  }`}
+                >
+                  <span>সকল পণ্য</span>
+                  <span className="text-[10px] opacity-75 font-semibold">({adminProducts.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setProductStockFilter("IN_STOCK")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    productStockFilter === "IN_STOCK"
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-400"
+                  }`}
+                >
+                  <span>মজুত আছে</span>
+                  <span className="text-[10px] font-semibold">({adminProducts.filter(p => p.stockQuantity > currentThreshold).length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setProductStockFilter("LOW_STOCK")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    productStockFilter === "LOW_STOCK"
+                      ? "bg-amber-600 text-white shadow-sm"
+                      : "bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-400"
+                  }`}
+                >
+                  <AlertTriangle size={12} />
+                  <span>স্টক কম (≤ {currentThreshold})</span>
+                  <span className="text-[10px] bg-amber-500/20 px-1.5 py-0.5 rounded-full font-extrabold">{lowStockProductsList.length}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setProductStockFilter("OUT_OF_STOCK")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                    productStockFilter === "OUT_OF_STOCK"
+                      ? "bg-rose-600 text-white shadow-sm"
+                      : "bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
+                  }`}
+                >
+                  <span>স্টক শেষ (০)</span>
+                  <span className="text-[10px] bg-rose-500/20 px-1.5 py-0.5 rounded-full font-extrabold">{outOfStockCount}</span>
+                </button>
+              </div>
+
               {adminProductLoading ? (
                 <div className="py-20 text-center text-xs text-zinc-400 font-bold animate-pulse">Loading products...</div>
               ) : adminProducts.length === 0 ? (
@@ -1074,7 +1258,14 @@ export default function AdminDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100 dark:divide-zinc-900">
-                      {adminProducts.map((p) => (
+                      {adminProducts
+                        .filter((p) => {
+                          if (productStockFilter === "IN_STOCK") return p.stockQuantity > currentThreshold;
+                          if (productStockFilter === "LOW_STOCK") return p.stockQuantity <= currentThreshold && p.stockQuantity > 0;
+                          if (productStockFilter === "OUT_OF_STOCK") return p.stockQuantity <= 0;
+                          return true;
+                        })
+                        .map((p) => (
                         <tr key={p.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 transition">
                           <td className="py-3 pr-2 flex items-center gap-2">
                             <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-zinc-100 dark:border-zinc-800 bg-zinc-50">
@@ -1088,7 +1279,36 @@ export default function AdminDashboard() {
                           </td>
                           <td className="py-3 pr-2 font-bold">{p.category?.name}</td>
                           <td className="py-3 pr-2 font-extrabold text-zinc-905 dark:text-white">{p.price} TK</td>
-                          <td className="py-3 pr-2">{p.stockQuantity}</td>
+                          <td className="py-3 pr-2">
+                            <div className="flex items-center gap-1.5">
+                              {p.stockQuantity <= 0 ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 border border-rose-200/50">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
+                                  স্টক শেষ (০)
+                                </span>
+                              ) : p.stockQuantity <= currentThreshold ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                  {p.stockQuantity} টি বাকি (Low)
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                                  ✓ {p.stockQuantity} টি
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setQuickRestockProduct(p);
+                                  setQuickRestockQty(String(p.stockQuantity));
+                                }}
+                                className="p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 hover:text-brand-orange rounded-lg transition"
+                                title="দ্রুত স্টক আপডেট (Quick Restock)"
+                              >
+                                <Plus size={12} />
+                              </button>
+                            </div>
+                          </td>
                           <td className="py-3 pr-2">
                             <button
                               onClick={() => handleToggleBanner(p.id, p.isBanner)}
@@ -2047,6 +2267,97 @@ export default function AdminDashboard() {
                   )}
                 </div>
 
+                {/* Low Stock Alerts Configuration */}
+                <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-black uppercase text-brand-orange tracking-wider flex items-center gap-1.5">
+                        <AlertTriangle size={14} />
+                        <span>স্টক কমে গেলে অটোমেটিক অ্যালার্ট (Low Stock Automated Alert)</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400 mt-0.5 font-semibold">
+                        অর্ডারের ফলে কোনো পণ্যের স্টক নির্ধারিত সীমার নিচে নেমে গেলে বা শেষ হয়ে গেলে অ্যাডমিনকে স্বয়ংক্রিয়ভাবে ইমেইল ও টেলিগ্রামে নোটিফিকেশন পাঠানো
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Low Stock Notification Toggle */}
+                  <div className="flex items-center justify-between p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-200/70 dark:border-zinc-800">
+                    <div>
+                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">অটোমেটিক স্টক অ্যালার্ট সক্রিয় রাখুন</p>
+                      <p className="text-[10px] text-zinc-400">স্টক কমে গেলে সাথে সাথে অ্যালার্ট ইমেইল ও সতর্কবার্তা যাবে</p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={lowStockAlertEnabled}
+                        onChange={(e) => setLowStockAlertEnabled(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-zinc-200 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-zinc-600 peer-checked:bg-brand-orange"></div>
+                    </label>
+                  </div>
+
+                  {lowStockAlertEnabled && (
+                    <div className="space-y-4 p-4 bg-amber-50/40 dark:bg-zinc-950/50 rounded-2xl border border-amber-200/60 dark:border-zinc-800">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 mb-1 flex items-center gap-1">
+                            <Boxes size={12} className="text-amber-600" />
+                            <span>লো-স্টক থ্রেশহোল্ড / সীমা (Low Stock Threshold)</span>
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={lowStockThreshold}
+                            onChange={(e) => setLowStockThreshold(e.target.value)}
+                            placeholder="e.g. 5"
+                            className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition font-bold"
+                          />
+                          <p className="text-[10px] text-zinc-400 mt-1">পণ্যের মজুত সংখ্যা এই পরিমাণের সমান বা নিচে নামলে অটোমেটিক সতর্কবার্তা যাবে (ডিফল্ট: ৫)।</p>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 mb-1 flex items-center gap-1">
+                            <Bell size={12} className="text-amber-600" />
+                            <span>অ্যাডমিন অ্যালার্ট ইমেইল (Admin Alert Email)</span>
+                          </label>
+                          <input
+                            type="email"
+                            value={adminAlertEmail}
+                            onChange={(e) => setAdminAlertEmail(e.target.value)}
+                            placeholder="22cseahsanhabib@gmail.com"
+                            className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                          />
+                          <p className="text-[10px] text-zinc-400 mt-1">স্টক অ্যালার্ট সতর্কবার্তা এই ইমেইল ঠিকানায় পাঠানো হবে।</p>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-amber-200/50 dark:border-zinc-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">স্টক অ্যালার্ট ইমেইল টেস্ট করুন</p>
+                          <p className="text-[10px] text-zinc-400">একটি নমুনা স্টক অ্যালার্ট ইমেইল পাঠিয়ে যাচাই করুন সংযোগ ঠিক আছে কিনা</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleSendTestStockAlert}
+                          disabled={testStockAlertLoading}
+                          className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-xl text-xs whitespace-nowrap transition disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
+                        >
+                          <AlertTriangle size={13} />
+                          <span>{testStockAlertLoading ? "অ্যালার্ট পাঠানো হচ্ছে..." : "টেস্ট স্টক অ্যালার্ট পাঠান"}</span>
+                        </button>
+                      </div>
+
+                      {testStockAlertResult?.success && (
+                        <p className="text-[11px] font-bold text-emerald-600 mt-1">✓ {testStockAlertResult.message}</p>
+                      )}
+                      {testStockAlertResult?.error && (
+                        <p className="text-[11px] font-bold text-rose-500 mt-1">✕ {testStockAlertResult.error}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="submit"
                   className="bg-brand-orange hover:bg-brand-orange/95 text-white font-extrabold py-2.5 px-6 rounded-xl transition shadow-lg shadow-brand-orange/10 active:scale-98"
@@ -2055,6 +2366,86 @@ export default function AdminDashboard() {
                 </button>
               </form>
             )}
+          </div>
+        )}
+
+        {/* Quick Restock Modal */}
+        {quickRestockProduct && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h3 className="text-sm font-black text-zinc-900 dark:text-white flex items-center gap-1.5">
+                    <Boxes size={16} className="text-brand-orange" />
+                    <span>দ্রুত স্টক আপডেট (Quick Restock)</span>
+                  </h3>
+                  <p className="text-[11px] text-zinc-400 font-semibold mt-0.5 truncate max-w-[240px]">
+                    {quickRestockProduct.name}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setQuickRestockProduct(null)}
+                  className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-xs font-bold p-1"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-3 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-100 dark:border-zinc-800 flex justify-between items-center text-xs">
+                <span className="text-zinc-500 font-bold">বর্তমান স্টক:</span>
+                <span className={`font-black px-2 py-0.5 rounded-full ${quickRestockProduct.stockQuantity <= 0 ? 'bg-rose-100 text-rose-600' : quickRestockProduct.stockQuantity <= currentThreshold ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                  {quickRestockProduct.stockQuantity} টি
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-zinc-500 mb-1.5 uppercase tracking-wider">
+                  নতুন স্টক সংখ্যা লিখুন
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={quickRestockQty}
+                  onChange={(e) => setQuickRestockQty(e.target.value)}
+                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-sm font-extrabold outline-none focus:border-brand-orange transition"
+                />
+              </div>
+
+              {/* Quick increment buttons */}
+              <div className="flex gap-2">
+                {[10, 25, 50, 100].map((addAmount) => (
+                  <button
+                    key={addAmount}
+                    type="button"
+                    onClick={() => {
+                      const current = parseInt(quickRestockQty, 10) || quickRestockProduct.stockQuantity || 0;
+                      setQuickRestockQty(String(current + addAmount));
+                    }}
+                    className="flex-1 py-1.5 text-[10px] font-black bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 rounded-xl transition"
+                  >
+                    +{addAmount}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setQuickRestockProduct(null)}
+                  className="flex-1 py-2 text-xs font-bold text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl transition"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="button"
+                  disabled={quickRestockLoading || quickRestockQty === ""}
+                  onClick={() => handleQuickRestock(quickRestockProduct.id, parseInt(quickRestockQty, 10))}
+                  className="flex-1 py-2 text-xs font-extrabold bg-brand-orange hover:bg-brand-orange/95 text-white rounded-xl transition shadow-md shadow-brand-orange/20 disabled:opacity-50"
+                >
+                  {quickRestockLoading ? "আপডেট হচ্ছে..." : "স্টক সেভ করুন"}
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

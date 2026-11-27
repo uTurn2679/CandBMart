@@ -414,3 +414,184 @@ async function dispatchEmail(to: string, subject: string, html: string, config: 
 
   console.log(`[Email Sent Successfully] MessageId: ${info.messageId} to ${to}`);
 }
+
+export interface LowStockAlertItem {
+  productId: string;
+  productName: string;
+  sku?: string | null;
+  variantName?: string | null;
+  remainingStock: number;
+  threshold: number;
+}
+
+export async function sendLowStockAlert(items: LowStockAlertItem[], forceEmail?: string) {
+  if (!items || items.length === 0) return { success: false, message: "No items provided." };
+
+  try {
+    const settings = await prisma.systemSetting.findMany({
+      where: {
+        key: {
+          in: [
+            "LOW_STOCK_ALERT_ENABLED",
+            "LOW_STOCK_THRESHOLD",
+            "ADMIN_ALERT_EMAIL",
+            "SMTP_HOST",
+            "SMTP_PORT",
+            "SMTP_USER",
+            "SMTP_PASS",
+            "SMTP_FROM_EMAIL",
+            "RESEND_API_KEY",
+          ],
+        },
+      },
+    });
+
+    const config: Record<string, string> = {};
+    settings.forEach((s) => {
+      config[s.key] = s.value;
+    });
+
+    // Check if enabled (unless forced by manual test)
+    if (!forceEmail && config["LOW_STOCK_ALERT_ENABLED"] === "false") {
+      console.log("[Stock Alert] Automatic low stock alerts are disabled in settings.");
+      return { success: false, message: "Stock alerts are disabled in settings." };
+    }
+
+    const adminEmail =
+      forceEmail ||
+      config["ADMIN_ALERT_EMAIL"] ||
+      config["SMTP_USER"] ||
+      process.env.ADMIN_ALERT_EMAIL ||
+      "22cseahsanhabib@gmail.com";
+
+    if (!adminEmail) {
+      console.warn("[Stock Alert] No recipient admin email configured.");
+      return { success: false, message: "No admin alert email configured." };
+    }
+
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://grihokathon.com";
+    const adminUrl = `${appUrl}/admin`;
+
+    const subject = `⚠️ [স্টক অ্যালার্ট] ${items.length}টি পণ্যের স্টক কমে গেছে! (Grihokathon Alert)`;
+
+    const itemsRows = items
+      .map((item) => {
+        const isOut = item.remainingStock <= 0;
+        return `
+          <tr style="border-bottom: 1px solid #fee2e2;">
+            <td style="padding: 12px 10px; font-size: 13px; color: #1e293b;">
+              <div style="font-weight: 700; color: #0f172a; font-size: 14px;">${item.productName}</div>
+              ${item.variantName ? `<div style="font-size: 11px; color: #64748b; margin-top: 2px;">ভ্যারিয়েন্ট: ${item.variantName}</div>` : ""}
+              ${item.sku ? `<div style="font-size: 10px; color: #94a3b8; margin-top: 1px;">SKU: ${item.sku}</div>` : ""}
+            </td>
+            <td style="padding: 12px 10px; text-align: center;">
+              <span style="display: inline-block; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 800; ${
+                isOut
+                  ? "background-color: #fee2e2; color: #dc2626;"
+                  : "background-color: #fef3c7; color: #d97706;"
+              }">
+                ${isOut ? "🔴 স্টক শেষ (০)" : `⚠️ ${item.remainingStock} টি বাকি`}
+              </span>
+            </td>
+            <td style="padding: 12px 10px; text-align: center; font-size: 12px; color: #64748b; font-weight: 700;">
+              ${item.threshold} টি
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const emailHtml = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 20px; color: #1e293b;">
+        <div style="max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);">
+          
+          <!-- Urgent Header Banner -->
+          <div style="background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); padding: 26px 20px; color: #ffffff; text-align: center;">
+            <div style="font-size: 36px; line-height: 1; margin-bottom: 8px;">⚠️</div>
+            <h1 style="margin: 0; font-size: 20px; font-weight: 900; letter-spacing: -0.3px;">ইনভেন্টরি স্টক সতর্কবার্তা</h1>
+            <p style="margin: 6px 0 0 0; font-size: 13px; color: #fee2e2; font-weight: 500;">
+              নিচের পণ্যগুলোর মজুত নির্ধারিত ন্যূনতম সীমার নিচে নেমে এসেছে
+            </p>
+          </div>
+
+          <!-- Content Body -->
+          <div style="padding: 24px;">
+            <p style="font-size: 13px; color: #334155; margin-top: 0; line-height: 1.6;">
+              সম্মানিত অ্যাডমিন,<br>
+              আপনার স্টোরের নিম্নোক্ত পণ্যগুলোর স্টক আশঙ্কাজনকভাবে কমে গেছে। ক্রেতাদের অর্ডার যেন স্টক সংকটে বাতিল না হয়, সে লক্ষ্যে অবিলম্বে পণ্যগুলো রিস্টক করার জন্য অনুরোধ করা হচ্ছে:
+            </p>
+
+            <!-- Stock Table -->
+            <table style="width: 100%; border-collapse: collapse; margin: 18px 0; background: #fffdfd; border: 1px solid #fecaca; border-radius: 10px; overflow: hidden;">
+              <thead>
+                <tr style="background: #fee2e2; text-align: left; font-size: 11px; text-transform: uppercase; color: #991b1b; font-weight: 800;">
+                  <th style="padding: 10px 10px;">পণ্যের বিবরণ</th>
+                  <th style="padding: 10px 10px; text-align: center;">বর্তমান স্টক</th>
+                  <th style="padding: 10px 10px; text-align: center;">অ্যালার্ট সীমা</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemsRows}
+              </tbody>
+            </table>
+
+            <!-- Quick Restock Button -->
+            <div style="text-align: center; margin: 26px 0 14px 0;">
+              <a href="${adminUrl}" style="display: inline-block; background: #f48721; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 800; padding: 12px 28px; border-radius: 12px; box-shadow: 0 4px 12px rgba(244, 135, 33, 0.35);">
+                অ্যাডমিন প্যানেলে স্টক আপডেট করুন ➔
+              </a>
+            </div>
+            <p style="text-align: center; font-size: 11px; color: #94a3b8; margin: 0;">
+              গৃহকথন ই-কমার্স অটোমেটেড ইনভেন্টরি ট্র্যাকিং সিস্টেম
+            </p>
+          </div>
+
+          <!-- Footer -->
+          <div style="background: #f8fafc; border-top: 1px solid #f1f5f9; padding: 12px 20px; text-align: center; font-size: 11px; color: #64748b;">
+            গৃহকথন অ্যাডমিন কন্ট্রোল সিস্টেম • Grihokathon Automated Inventory Monitor
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    await dispatchEmail(adminEmail, subject, emailHtml, config);
+
+    // Also send instant Telegram notification if configured
+    try {
+      const telegramBotToken = "8790672203:AAESKrieWtqUf22QevTM9ARLai5qyLXbc5M";
+      const telegramChatId = "7020994515";
+      if (telegramBotToken && telegramChatId) {
+        const itemLines = items
+          .map(
+            (i) =>
+              `• ${i.productName}${i.variantName ? ` (${i.variantName})` : ""}: ${
+                i.remainingStock <= 0 ? "❌ স্টক শেষ (0)" : `⚠️ ${i.remainingStock} টি বাকি`
+              }`
+          )
+          .join("\n");
+        const tgMsg = encodeURIComponent(
+          `⚠️ [স্টক সতর্কবার্তা] ইনভেন্টরি অ্যালার্ট!\n\n${itemLines}\n\nদ্রুত অ্যাডমিন প্যানেলে লগইন করে স্টক রিস্টক করুন।`
+        );
+        const url = `https://api.telegram.org/bot${telegramBotToken}/sendMessage?chat_id=${telegramChatId}&text=${tgMsg}`;
+        await fetch(url).catch((e) => console.error("Telegram Stock Alert Error:", e));
+      }
+    } catch (e) {
+      console.error("Telegram alert error:", e);
+    }
+
+    return {
+      success: true,
+      message: `স্টক অ্যালার্ট সফলভাবে ${adminEmail} এ পাঠানো হয়েছে!`,
+    };
+  } catch (err: any) {
+    console.error("sendLowStockAlert error:", err);
+    return { success: false, error: err.message || "Failed to send stock alert." };
+  }
+}
