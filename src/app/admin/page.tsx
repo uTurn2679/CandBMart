@@ -1338,7 +1338,21 @@ export default function AdminDashboard() {
                             </div>
                           </td>
                           <td className="py-3 pr-2 font-bold">{p.category?.name}</td>
-                          <td className="py-3 pr-2 font-extrabold text-zinc-905 dark:text-white">{p.price} TK</td>
+                          <td className="py-3 pr-2">
+                            <div className="font-extrabold text-zinc-900 dark:text-white">
+                              ৳{p.price}
+                            </div>
+                            <div className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5">
+                              <span>ক্রয়: ৳{p.costPrice || 0}</span>
+                              {p.costPrice ? (
+                                <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                                  (+৳{p.price - p.costPrice} লাভ)
+                                </span>
+                              ) : (
+                                <span className="text-amber-500 font-medium">(ক্রয়মূল্য ০)</span>
+                              )}
+                            </div>
+                          </td>
                           <td className="py-3 pr-2">
                             <div className="flex items-center gap-1.5">
                               {p.stockQuantity <= 0 ? (
@@ -1470,24 +1484,29 @@ export default function AdminDashboard() {
 
                     <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">বিক্রয়মূল্য (TK)</label>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">
+                          বিক্রয়মূল্য (Selling Price ৳) *
+                        </label>
                         <input
                           type="number"
                           placeholder="e.g. 750"
                           value={pPrice}
                           onChange={(e) => setPPrice(e.target.value)}
                           required
-                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition"
+                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition font-bold"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">ক্রয়মূল্য (Cost TK)</label>
+                        <label className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                          <span>ক্রয়মূল্য (Buying Cost ৳) *</span>
+                        </label>
                         <input
                           type="number"
                           placeholder="e.g. 450"
                           value={pCostPrice}
                           onChange={(e) => setPCostPrice(e.target.value)}
-                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition"
+                          required
+                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-emerald-300 dark:border-emerald-800 rounded-xl p-2 outline-none focus:border-emerald-500 transition font-bold"
                         />
                       </div>
                       <div>
@@ -1500,6 +1519,22 @@ export default function AdminDashboard() {
                           className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition"
                         />
                       </div>
+
+                      {/* Live Profit Preview */}
+                      {pPrice && pCostPrice && Number(pPrice) > 0 && (
+                        <div className="col-span-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-between text-xs">
+                          <span className="text-emerald-800 dark:text-emerald-300 font-bold flex items-center gap-1.5">
+                            <TrendingUp size={14} className="text-emerald-600" />
+                            প্রতি পিসে লাভ (Gross Profit per unit):
+                          </span>
+                          <span className="font-black text-emerald-700 dark:text-emerald-300 text-sm">
+                            ৳{Math.max(0, Number(pPrice) - Number(pCostPrice))}
+                            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 ml-1.5">
+                              ({Math.round(((Number(pPrice) - Number(pCostPrice)) / Number(pPrice)) * 100)}% মার্জিন)
+                            </span>
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
@@ -1625,23 +1660,28 @@ export default function AdminDashboard() {
 
                     <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">বিক্রয়মূল্য (TK)</label>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">
+                          বিক্রয়মূল্য (Selling Price ৳) *
+                        </label>
                         <input
                           type="number"
                           value={editingProduct.price}
                           onChange={(e) => setEditingProduct({ ...editingProduct, price: e.target.value })}
                           required
-                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition"
+                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition font-bold"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">ক্রয়মূল্য (Cost TK)</label>
+                        <label className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mb-1 uppercase tracking-wider flex items-center gap-1">
+                          <span>ক্রয়মূল্য (Buying Cost ৳) *</span>
+                        </label>
                         <input
                           type="number"
                           placeholder="e.g. 450"
                           value={editingProduct.costPrice || ""}
                           onChange={(e) => setEditingProduct({ ...editingProduct, costPrice: e.target.value ? parseFloat(e.target.value) : null })}
-                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition"
+                          required
+                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-emerald-300 dark:border-emerald-800 rounded-xl p-2 outline-none focus:border-emerald-500 transition font-bold"
                         />
                       </div>
                       <div>
@@ -1650,9 +1690,25 @@ export default function AdminDashboard() {
                           type="number"
                           value={editingProduct.compareAtPrice || ""}
                           onChange={(e) => setEditingProduct({ ...editingProduct, compareAtPrice: e.target.value ? parseFloat(e.target.value) : null })}
-                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition"
+                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition font-bold"
                         />
                       </div>
+
+                      {/* Live Profit Preview */}
+                      {editingProduct.price && editingProduct.costPrice && Number(editingProduct.price) > 0 && (
+                        <div className="col-span-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-between text-xs">
+                          <span className="text-emerald-800 dark:text-emerald-300 font-bold flex items-center gap-1.5">
+                            <TrendingUp size={14} className="text-emerald-600" />
+                            প্রতি পিসে লাভ (Gross Profit per unit):
+                          </span>
+                          <span className="font-black text-emerald-700 dark:text-emerald-300 text-sm">
+                            ৳{Math.max(0, Number(editingProduct.price) - Number(editingProduct.costPrice))}
+                            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 ml-1.5">
+                              ({Math.round(((Number(editingProduct.price) - Number(editingProduct.costPrice)) / Number(editingProduct.price)) * 100)}% মার্জিন)
+                            </span>
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-3">
