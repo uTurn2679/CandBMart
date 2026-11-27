@@ -81,14 +81,16 @@ export async function GET(request: Request) {
     if (steadfastApiKey && steadfastSecretKey) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-        const sfRes = await fetch(`https://portal.steadfast.com.bd/api/v1/fraud_check/${phone}`, {
+        // Steadfast's official live API endpoint is hosted on portal.packzy.com
+        const sfRes = await fetch(`https://portal.packzy.com/api/v1/fraud_check/${phone}`, {
           method: "GET",
           headers: {
             "Api-Key": steadfastApiKey,
             "Secret-Key": steadfastSecretKey,
             "Content-Type": "application/json",
+            "Accept": "application/json",
           },
           signal: controller.signal,
         });
@@ -108,12 +110,16 @@ export async function GET(request: Request) {
             deliveredParcels: isNaN(delivered) ? 0 : delivered,
             cancelledParcels: isNaN(cancelled) ? 0 : cancelled,
           };
+        } else if (sfRes.status === 401) {
+          steadfastData.error = "INVALID_API_KEY";
         } else {
           steadfastData.error = `Steadfast API HTTP ${sfRes.status}`;
         }
       } catch (err: any) {
         steadfastData.error = err.name === "AbortError" ? "Steadfast API Timeout" : err.message;
       }
+    } else {
+      steadfastData.error = "NO_API_KEY";
     }
 
     // 4. Combined Aggregation (Multi-Courier + Internal Store History)

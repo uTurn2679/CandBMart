@@ -212,6 +212,25 @@ export default function CourierCheckWidget({
         </p>
       </div>
 
+      {/* Steadfast API Key Warning if Invalid or Unset */}
+      {couriers.steadfast.error && (
+        <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+          <div className="flex items-center gap-1.5 font-black text-amber-800 dark:text-amber-300">
+            <AlertTriangle size={14} className="text-amber-600 shrink-0" />
+            <span>
+              {couriers.steadfast.error === "INVALID_API_KEY"
+                ? "Steadfast এ API Key অনুমোদন মেলেনি (401 Unauthorized)"
+                : couriers.steadfast.error === "NO_API_KEY"
+                ? "Steadfast API Key সেট করা নেই"
+                : `Steadfast সার্ভার সংযোগ সতর্কতা (${couriers.steadfast.error})`}
+            </span>
+          </div>
+          <p className="text-[11px] font-medium leading-relaxed">
+            Star Tech ও অন্যান্য সব শপের রিয়েল-টাইম লাইভ কুরিয়ার ডাটা পেতে আপনার নিজস্ব Steadfast Merchant প্যানেল থেকে <strong>Api-Key</strong> ও <strong>Secret-Key</strong> অ্যাডমিন সেটিংস ট্যাবে সেভ করুন।
+          </p>
+        </div>
+      )}
+
       {/* Detailed Couriers Breakdown */}
       {!compact && (
         <div className="space-y-1.5 pt-1 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
