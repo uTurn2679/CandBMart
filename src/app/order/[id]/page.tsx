@@ -323,28 +323,35 @@ export default function OrderTrackingPage() {
           {/* Right Side Status Timeline (5 cols) */}
           <div className="md:col-span-5 space-y-6">
             <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-900 p-6 rounded-3xl shadow-xs space-y-4">
-              <h2 className="text-xs font-black text-zinc-400 uppercase tracking-widest">
-                Status History Logs
-              </h2>
+              <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+                <h2 className="text-xs font-black text-zinc-400 uppercase tracking-widest flex items-center gap-1.5">
+                  <Truck size={14} className="text-brand-orange" />
+                  <span>কুরিয়ার ট্র্যাকিং ও অবস্থান লগ</span>
+                </h2>
+                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>লাইভ সিঙ্ক</span>
+                </span>
+              </div>
               
-              <div className="relative border-l border-zinc-100 dark:border-zinc-900 pl-4 space-y-6 py-2">
+              <div className="relative border-l border-zinc-200 dark:border-zinc-800 pl-4 space-y-6 py-2">
                 {order.trackingHistory.map((log: any, index: number) => (
                   <div key={log.id} className="relative">
                     {/* Stepper Dot */}
-                    <div className={`absolute -left-6.5 top-0.5 w-4 h-4 rounded-full border-2 border-white dark:border-zinc-900 flex items-center justify-center ${
-                      index === 0 ? "bg-brand-orange scale-110" : "bg-zinc-200 dark:bg-zinc-800"
+                    <div className={`absolute -left-6 top-0.5 w-4 h-4 rounded-full border-2 border-white dark:border-zinc-900 flex items-center justify-center ${
+                      index === 0 ? "bg-brand-orange scale-110 shadow-sm" : "bg-zinc-300 dark:bg-zinc-700"
                     }`} />
                     
                     <div className="space-y-1">
                       <div className="flex justify-between items-center">
                         <span className="text-xs font-black text-zinc-800 dark:text-zinc-200 uppercase">
-                          {log.status}
+                          {log.status === "DELIVERED" ? "ডেলিভারি সম্পন্ন" : log.status === "SHIPPED" ? "ডেলিভারিতে আছে" : log.status}
                         </span>
                         <span className="text-[9px] text-zinc-400 font-bold">
-                          {new Date(log.createdAt).toLocaleDateString()}
+                          {new Date(log.createdAt).toLocaleDateString("bn-BD", { hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </div>
-                      <p className="text-[10px] text-zinc-500 leading-normal font-semibold">
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-normal font-medium bg-zinc-50 dark:bg-zinc-950/50 p-2.5 rounded-xl border border-zinc-100 dark:border-zinc-800/80">
                         {log.notes}
                       </p>
                     </div>

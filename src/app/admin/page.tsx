@@ -62,6 +62,15 @@ export default function AdminDashboard() {
   const [freeThreshold, setFreeThreshold] = useState("");
   const [steadfastApiKey, setSteadfastApiKey] = useState("");
   const [steadfastSecretKey, setSteadfastSecretKey] = useState("");
+  // Pathao Settings states
+  const [pathaoClientId, setPathaoClientId] = useState("");
+  const [pathaoClientSecret, setPathaoClientSecret] = useState("");
+  const [pathaoUsername, setPathaoUsername] = useState("");
+  const [pathaoPassword, setPathaoPassword] = useState("");
+  const [pathaoStoreId, setPathaoStoreId] = useState("");
+  const [pathaoWebhookSecret, setPathaoWebhookSecret] = useState("");
+  const [pathaoIsSandbox, setPathaoIsSandbox] = useState(false);
+  const [sendingToPathao, setSendingToPathao] = useState(false);
   const [settingsError, setSettingsError] = useState("");
   const [settingsSuccess, setSettingsSuccess] = useState("");
 
@@ -225,6 +234,13 @@ export default function AdminDashboard() {
         setFreeThreshold(data.settings.FREE_DELIVERY_THRESHOLD || "");
         setSteadfastApiKey(data.settings.STEADFAST_API_KEY || "");
         setSteadfastSecretKey(data.settings.STEADFAST_SECRET_KEY || "");
+        setPathaoClientId(data.settings.PATHAO_CLIENT_ID || "");
+        setPathaoClientSecret(data.settings.PATHAO_CLIENT_SECRET || "");
+        setPathaoUsername(data.settings.PATHAO_USERNAME || "");
+        setPathaoPassword(data.settings.PATHAO_PASSWORD || "");
+        setPathaoStoreId(data.settings.PATHAO_STORE_ID || "");
+        setPathaoWebhookSecret(data.settings.PATHAO_WEBHOOK_SECRET || "");
+        setPathaoIsSandbox(data.settings.PATHAO_IS_SANDBOX === "true");
       }
     } catch (e) {
       console.error("Failed to load settings");
@@ -289,7 +305,6 @@ export default function AdminDashboard() {
       if (data.success) {
         alert(`Order successfully sent to Steadfast Courier!\nTracking Code: ${data.trackingCode}`);
         loadOrders();
-        // optionally update the selected order context if needed, or close modal
       } else {
         alert(data.error || "Failed to send to Steadfast");
       }
@@ -297,6 +312,26 @@ export default function AdminDashboard() {
       alert("Error occurred while sending to Steadfast");
     } finally {
       setSendingToSteadfast(false);
+    }
+  };
+
+  const handleSendToPathao = async (orderId: string) => {
+    setSendingToPathao(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/pathao`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(`Order successfully sent to Pathao Courier!\nConsignment ID: ${data.consignmentId}\nStatus: ${data.orderStatus}`);
+        loadOrders();
+      } else {
+        alert(data.error || "Failed to send to Pathao");
+      }
+    } catch (error) {
+      alert("Error occurred while sending to Pathao");
+    } finally {
+      setSendingToPathao(false);
     }
   };
 
@@ -374,6 +409,13 @@ export default function AdminDashboard() {
           FREE_DELIVERY_THRESHOLD: freeThreshold,
           STEADFAST_API_KEY: steadfastApiKey,
           STEADFAST_SECRET_KEY: steadfastSecretKey,
+          PATHAO_CLIENT_ID: pathaoClientId,
+          PATHAO_CLIENT_SECRET: pathaoClientSecret,
+          PATHAO_USERNAME: pathaoUsername,
+          PATHAO_PASSWORD: pathaoPassword,
+          PATHAO_STORE_ID: pathaoStoreId,
+          PATHAO_WEBHOOK_SECRET: pathaoWebhookSecret,
+          PATHAO_IS_SANDBOX: pathaoIsSandbox ? "true" : "false",
         }),
       });
       const data = await res.json();
@@ -849,14 +891,23 @@ export default function AdminDashboard() {
                         </button>
                       </div>
                       
-                      {/* Steadfast Courier Button */}
-                      <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                      {/* Courier Dispatch Buttons */}
+                      <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-2 gap-2">
                         <button
+                          type="button"
+                          onClick={() => handleSendToPathao(selectedOrder.id)}
+                          disabled={sendingToPathao}
+                          className="bg-[#e2136e] hover:bg-[#c70f60] text-white p-2 rounded-xl text-[10px] font-bold transition shadow-lg shadow-[#e2136e]/20 flex items-center justify-center gap-1.5"
+                        >
+                          {sendingToPathao ? "Sending..." : "🚀 Send to Pathao"}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleSendToSteadfast(selectedOrder.id)}
                           disabled={sendingToSteadfast}
-                          className="w-full bg-[#1da086] hover:bg-[#16856f] text-white p-2 rounded-xl text-[10px] font-bold transition shadow-lg shadow-[#1da086]/20 flex items-center justify-center gap-2"
+                          className="bg-[#1da086] hover:bg-[#16856f] text-white p-2 rounded-xl text-[10px] font-bold transition shadow-lg shadow-[#1da086]/20 flex items-center justify-center gap-1.5"
                         >
-                          {sendingToSteadfast ? "Sending..." : "Send to Steadfast Courier"}
+                          {sendingToSteadfast ? "Sending..." : "📦 Send to Steadfast"}
                         </button>
                       </div>
 
@@ -1620,6 +1671,110 @@ export default function AdminDashboard() {
                       placeholder="e.g. mxmaz9jl3dn..."
                       className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 outline-none focus:border-brand-orange transition"
                     />
+                  </div>
+                </div>
+
+                {/* Pathao Courier Configuration */}
+                <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-black uppercase text-brand-orange tracking-wider flex items-center gap-1.5">
+                        <Truck size={14} />
+                        <span>Pathao Courier API & Live Webhook Settings</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400 mt-0.5 font-semibold">
+                        পাঠাও মার্চেন্ট ড্যাশবোর্ড থেকে অটোমেটিক লাইভ ট্র্যাকিং এবং ডেলিভারি স্ট্যাটাস সিঙ্ক
+                      </p>
+                    </div>
+                    <label className="flex items-center gap-2 text-[10px] font-bold text-zinc-500 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pathaoIsSandbox}
+                        onChange={(e) => setPathaoIsSandbox(e.target.checked)}
+                        className="rounded accent-brand-orange"
+                      />
+                      <span>Sandbox / Test Mode</span>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-500 mb-1">Pathao Client ID</label>
+                      <input
+                        type="text"
+                        value={pathaoClientId}
+                        onChange={(e) => setPathaoClientId(e.target.value)}
+                        placeholder="Pathao Client ID"
+                        className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-500 mb-1">Pathao Client Secret</label>
+                      <input
+                        type="password"
+                        value={pathaoClientSecret}
+                        onChange={(e) => setPathaoClientSecret(e.target.value)}
+                        placeholder="Pathao Client Secret"
+                        className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-500 mb-1">Pathao Account Email (Username)</label>
+                      <input
+                        type="email"
+                        value={pathaoUsername}
+                        onChange={(e) => setPathaoUsername(e.target.value)}
+                        placeholder="merchant@example.com"
+                        className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-500 mb-1">Pathao Account Password</label>
+                      <input
+                        type="password"
+                        value={pathaoPassword}
+                        onChange={(e) => setPathaoPassword(e.target.value)}
+                        placeholder="Pathao Account Password"
+                        className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-500 mb-1">Pathao Store ID (Optional)</label>
+                      <input
+                        type="text"
+                        value={pathaoStoreId}
+                        onChange={(e) => setPathaoStoreId(e.target.value)}
+                        placeholder="e.g. 55876 (Empty for default store)"
+                        className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-500 mb-1">Webhook Secret (Optional)</label>
+                      <input
+                        type="text"
+                        value={pathaoWebhookSecret}
+                        onChange={(e) => setPathaoWebhookSecret(e.target.value)}
+                        placeholder="Integration Secret Token"
+                        className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Webhook Callback URL Notice */}
+                  <div className="p-3 rounded-2xl bg-orange-50 dark:bg-orange-950/20 border border-orange-200/60 dark:border-orange-900/40 text-[11px] text-zinc-600 dark:text-zinc-300">
+                    <p className="font-black text-brand-orange mb-0.5">পাঠাও অটোমেটিক লাইভ সিঙ্ক ওয়েবহুক লিংক (Webhook Callback URL):</p>
+                    <code className="text-[10px] font-mono bg-white dark:bg-zinc-900 px-2 py-1 rounded block w-full mt-1 border select-all">
+                      {typeof window !== "undefined" ? `${window.location.origin}/api/webhooks/pathao` : "https://yourdomain.com/api/webhooks/pathao"}
+                    </code>
+                    <p className="text-[10px] text-zinc-500 mt-1">
+                      পাঠাও মার্চেন্ট প্যানেলে <strong>Developer API ➔ Webhook Integration</strong>-এ গিয়ে এই লিংকটি সেভ করুন। এতে কোনো অর্ডার পাঠাও কুরিয়ারে হ্যান্ডওভার হলে, কুরিয়ার প্রতিনিধি কোথায় আছে, পিকআপ হয়েছে কি না বা ডেলিভারি সম্পন্ন হয়েছে কি না—তা ওয়েবসাইটে অ্যাডমিনের হস্তক্ষেপ ছাড়াই নিজে নিজে আপডেট হয়ে যাবে।
+                    </p>
                   </div>
                 </div>
 
