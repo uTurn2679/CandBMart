@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import AdminTopBar from "@/components/admin/AdminTopBar";
 import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 import CustomersManagement from "@/components/admin/CustomersManagement";
+import CourierCheckWidget from "@/components/admin/CourierCheckWidget";
 import { useAuth } from "@/context/AuthContext";
 import {
   ListOrdered,
@@ -46,6 +47,8 @@ export default function AdminDashboard() {
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
   const [statusNotes, setStatusNotes] = useState("");
   const [sendingToSteadfast, setSendingToSteadfast] = useState(false);
+  const [courierSearchPhone, setCourierSearchPhone] = useState("");
+  const [activeCourierModalPhone, setActiveCourierModalPhone] = useState<string | null>(null);
 
   // Coupon Tab states
   const [coupons, setCoupons] = useState<any[]>([]);
@@ -920,9 +923,34 @@ export default function AdminDashboard() {
             
             {/* Orders Table */}
             <div className="lg:col-span-7 bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-900 rounded-3xl p-6 shadow-xs space-y-4">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <h2 className="text-sm font-extrabold text-zinc-805 dark:text-zinc-200">Customer Orders</h2>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  {/* Phone Fraud Checker Input */}
+                  <div className="flex items-center gap-1.5 flex-1 sm:flex-initial bg-zinc-50 dark:bg-zinc-950 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800">
+                    <ShieldCheck size={14} className="text-emerald-600 ml-1.5" />
+                    <input
+                      type="text"
+                      placeholder="কুরিয়ার হিস্ট্রি চেক (01X...)"
+                      value={courierSearchPhone}
+                      onChange={(e) => setCourierSearchPhone(e.target.value)}
+                      className="bg-transparent text-[11px] font-bold px-1.5 py-0.5 outline-none w-36 sm:w-44 text-zinc-800 dark:text-zinc-200"
+                    />
+                    <button
+                      onClick={() => {
+                        const clean = courierSearchPhone.replace(/\D/g, "");
+                        if (clean.length >= 11) {
+                          setActiveCourierModalPhone(clean);
+                        } else {
+                          alert("অনুগ্রহ করে ১১ ডিজিটের মোবাইল নম্বর দিন");
+                        }
+                      }}
+                      className="bg-brand-orange hover:bg-orange-600 text-white text-[10px] font-bold px-2 py-1 rounded-lg transition"
+                    >
+                      চেক
+                    </button>
+                  </div>
+
                   <select
                     value={orderStatusFilter}
                     onChange={(e) => setOrderStatusFilter(e.target.value)}
@@ -979,9 +1007,18 @@ export default function AdminDashboard() {
                               ))}
                             </div>
                           </td>
-                          <td className="py-3 max-w-[120px] truncate">
-                            <p className="font-bold text-zinc-805 dark:text-zinc-200">{o.customerName}</p>
+                          <td className="py-3 max-w-[140px]">
+                            <p className="font-bold text-zinc-805 dark:text-zinc-200 truncate">{o.customerName}</p>
                             <p className="text-[10px] text-zinc-400 font-medium">{o.customerPhone}</p>
+                            <button
+                              type="button"
+                              onClick={() => setActiveCourierModalPhone(o.customerPhone)}
+                              className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-2 py-0.5 rounded-md border border-emerald-200/70 dark:border-emerald-800 mt-1 transition"
+                              title="কুরিয়ার পার্সেল ডেলিভারি ও রিটার্ন রেকর্ড"
+                            >
+                              <ShieldCheck size={10} className="text-emerald-600" />
+                              <span>কুরিয়ার রেকর্ড</span>
+                            </button>
                           </td>
                           <td className="py-3">
                             <p className="font-extrabold text-zinc-905 dark:text-white">{o.totalAmount} TK</p>
@@ -1069,6 +1106,11 @@ export default function AdminDashboard() {
                         </div>
                       )}
                     </div>
+                  </div>
+
+                  {/* Live Courier Fraud & Delivery Record Widget */}
+                  <div className="space-y-1.5">
+                    <CourierCheckWidget phone={selectedOrder.customerPhone} />
                   </div>
 
                   {/* Payment Verification */}
@@ -2579,6 +2621,44 @@ export default function AdminDashboard() {
                   className="flex-1 py-2 text-xs font-extrabold bg-brand-orange hover:bg-brand-orange/95 text-white rounded-xl transition shadow-md shadow-brand-orange/20 disabled:opacity-50"
                 >
                   {quickRestockLoading ? "আপডেট হচ্ছে..." : "স্টক সেভ করুন"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Courier Phone Fraud Check Modal */}
+        {activeCourierModalPhone && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+              <div className="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck size={20} className="text-brand-orange" />
+                  <div>
+                    <h3 className="text-sm font-black text-zinc-900 dark:text-white">
+                      কুরিয়ার পার্সেল ডেলিভারি ও ফ্রড ট্র্যাকিং
+                    </h3>
+                    <p className="text-[10px] text-zinc-400 font-semibold mt-0.5">
+                      Steadfast, Pathao ও বিগত কুরিয়ার অর্ডার হিস্ট্রি চেক
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setActiveCourierModalPhone(null)}
+                  className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white p-1"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <CourierCheckWidget phone={activeCourierModalPhone} />
+
+              <div className="pt-2 flex justify-end">
+                <button
+                  onClick={() => setActiveCourierModalPhone(null)}
+                  className="px-5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 rounded-xl text-xs font-bold transition"
+                >
+                  বন্ধ করুন
                 </button>
               </div>
             </div>

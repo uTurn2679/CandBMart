@@ -178,7 +178,23 @@ export async function POST(request: Request) {
         ? customerEmail.trim().toLowerCase() 
         : (user?.email || null);
 
-      // F. Create Order record
+      // F. Check customer's courier and past delivery history
+      const pastOrders = await tx.order.findMany({
+        where: { customerPhone: { contains: customerPhone.replace(/\D/g, '').slice(-10) } },
+        select: { orderStatus: true },
+      });
+      const pastTotal = pastOrders.length;
+      const pastCancelled = pastOrders.filter((o) => o.orderStatus === "CANCELLED").length;
+      const pastDelivered = pastOrders.filter((o) => o.orderStatus === "DELIVERED").length;
+
+      let fraudAlertNote = "";
+      if (pastCancelled > 0) {
+        fraudAlertNote = `[কুরিয়ার সতর্কতা] এই কাস্টমারের পূর্বে ${pastCancelled}টি পার্সেল রিটার্ন/ক্যানসেলের রেকর্ড রয়েছে (${pastDelivered}টি রিসিভ)। ডেলিভারি চার্জ অগ্রিম নেওয়া নিরাপদ।`;
+      } else if (pastDelivered >= 2) {
+        fraudAlertNote = `[ভেরিফাইড কাস্টমার] এই কাস্টমার পূর্বে ${pastDelivered}টি পার্সেল সফলভাবে গ্রহণ করেছেন (বিশ্বস্ত গ্রাহক)।`;
+      }
+
+      // G. Create Order record
       const order = await tx.order.create({
         data: {
           orderNumber,
@@ -213,6 +229,14 @@ export async function POST(request: Request) {
                 status: "PENDING",
                 notes: "Order placed successfully. Awaiting payment verification.",
               },
+              ...(fraudAlertNote
+                ? [
+                    {
+                      status: "NOTE",
+                      notes: fraudAlertNote,
+                    },
+                  ]
+                : []),
               ...(orderNotes
                 ? [
                     {

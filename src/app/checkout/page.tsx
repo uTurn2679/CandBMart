@@ -276,6 +276,12 @@ export default function CheckoutPage() {
                         required
                         className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs font-semibold outline-none focus:border-brand-orange transition"
                       />
+                      {customerPhone.replace(/\D/g, '').length === 11 && (
+                        <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1 mt-1 animate-in fade-in">
+                          <ShieldCheck size={11} />
+                          <span>১১ ডিজিট মোবাইল নম্বর যাচাই হয়েছে (কুরিয়ার ট্র্যাকিং সক্রিয়)</span>
+                        </p>
+                      )}
                     </div>
                   </div>
 
