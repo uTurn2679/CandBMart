@@ -151,7 +151,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         orderNumber: updatedOrder.orderNumber,
         customerName: updatedOrder.customerName,
         customerPhone: updatedOrder.customerPhone,
-        customerEmail: updatedOrder.user?.email || null,
+        customerEmail: updatedOrder.customerEmail || updatedOrder.user?.email || null,
         totalAmount: updatedOrder.totalAmount,
         status: (orderStatus === "PROCESSING" ? "CONFIRMED" : orderStatus) as any,
       }).catch((e) => console.error("Notification dispatch error:", e));

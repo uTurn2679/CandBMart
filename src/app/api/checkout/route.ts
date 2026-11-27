@@ -9,6 +9,7 @@ export async function POST(request: Request) {
     const {
       customerName,
       customerPhone,
+      customerEmail,
       deliveryAddress,
       deliveryZone,
       paymentMethod,
@@ -154,6 +155,10 @@ export async function POST(request: Request) {
       const randomPart = Math.floor(1000 + Math.random() * 9000);
       const orderNumber = `BD-${uniqueSuffix}-${randomPart}`;
 
+      const finalEmail = customerEmail && typeof customerEmail === "string" && customerEmail.trim().length > 0 
+        ? customerEmail.trim().toLowerCase() 
+        : (user?.email || null);
+
       // F. Create Order record
       const order = await tx.order.create({
         data: {
@@ -161,6 +166,7 @@ export async function POST(request: Request) {
           userId: user ? user.id : null,
           customerName,
           customerPhone,
+          customerEmail: finalEmail,
           deliveryAddress,
           deliveryZone,
           subtotalAmount: subtotal,
@@ -230,13 +236,21 @@ export async function POST(request: Request) {
       console.error("Failed to trigger WhatsApp notification:", e);
     }
 
+    // Sync user email if previously empty
+    if (user && result.customerEmail && !user.email) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { email: result.customerEmail },
+      }).catch((err) => console.error("Failed to sync user email:", err));
+    }
+
     // 5. Automated Customer Notification (SMS / Email)
     try {
       await sendOrderNotification({
         orderNumber: result.orderNumber,
         customerName: result.customerName,
         customerPhone: result.customerPhone,
-        customerEmail: user?.email || null,
+        customerEmail: result.customerEmail || user?.email || null,
         totalAmount: result.totalAmount,
         status: "CONFIRMED",
       });

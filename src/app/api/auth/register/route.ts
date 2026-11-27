@@ -4,7 +4,7 @@ import { setSessionCookie, hashPassword } from "@/lib/session";
 
 export async function POST(request: Request) {
   try {
-    const { name, phone_number, password, address } = await request.json();
+    const { name, email, phone_number, password, address } = await request.json();
 
     if (!password || !phone_number) {
       return NextResponse.json(
@@ -14,8 +14,19 @@ export async function POST(request: Request) {
     }
 
     const cleanPhone = phone_number ? phone_number.trim() : null;
+    const cleanEmail = email && typeof email === "string" && email.trim().length > 0 ? email.trim().toLowerCase() : null;
 
-    // Email is removed from registration
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return NextResponse.json({ error: "Please provide a valid email address." }, { status: 400 });
+    }
+
+    // Check if email already exists
+    if (cleanEmail) {
+      const existingEmail = await prisma.user.findUnique({ where: { email: cleanEmail } });
+      if (existingEmail) {
+        return NextResponse.json({ error: "This email address is already registered." }, { status: 400 });
+      }
+    }
 
     // Check if phone number already exists
     if (cleanPhone) {
@@ -30,7 +41,7 @@ export async function POST(request: Request) {
     const user = await prisma.user.create({
       data: {
         name: name || "Customer",
-        email: null,
+        email: cleanEmail,
         phone_number: cleanPhone,
         address: address ? address.trim() : null,
         passwordHash,
@@ -48,6 +59,7 @@ export async function POST(request: Request) {
       user: {
         id: user.id,
         name: user.name,
+        email: user.email,
         phone_number: user.phone_number,
         address: user.address,
         role: user.role,

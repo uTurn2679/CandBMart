@@ -92,7 +92,7 @@ export async function POST(
         orderNumber: order.orderNumber,
         customerName: order.customerName,
         customerPhone: order.customerPhone,
-        customerEmail: null,
+        customerEmail: order.customerEmail || null,
         totalAmount: Number(order.totalAmount),
         status: "SHIPPED",
         courierName: "স্টেডফাস্ট কুরিয়ার (Steadfast)",

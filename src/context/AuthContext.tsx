@@ -35,6 +35,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -255,13 +256,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone_number: phone, password, address }),
+        body: JSON.stringify({ name, email, phone_number: phone, password, address }),
       });
       const data = await res.json();
       if (res.ok) {
         setUser(data.user);
         setShowAuthModal(false);
         setName("");
+        setEmail("");
         setAddress("");
         setPhone("");
         setPassword("");
@@ -360,15 +362,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 <form onSubmit={handlePasswordLogin} className="space-y-4">
                   <div>
                     <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">
-                      Phone Number
+                      Email or Phone Number
                     </label>
                     <div className="relative">
                       <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-400">
-                        <Phone size={16} />
+                        <Mail size={16} />
                       </span>
                       <input
                         type="text"
-                        placeholder="e.g. 01711111111"
+                        placeholder="e.g. user@gmail.com or 017XXXXXXXX"
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                         required
@@ -522,15 +524,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">
-                      Phone Number
+                      Email Address (ইমেইল অ্যাড্রেস)
+                    </label>
+                    <div className="relative">
+                      <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-400">
+                        <Mail size={16} />
+                      </span>
+                      <input
+                        type="email"
+                        placeholder="yourname@gmail.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        className="w-full pl-10 pr-4 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-transparent focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none text-sm text-zinc-900 dark:text-white transition"
+                      />
+                    </div>
+                    <p className="text-[10px] text-zinc-400 mt-1">অর্ডার ইনভয়েস ও ডেলিভারির যাবতীয় আপডেট এই ইমেইলে যাবে</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">
+                      Phone Number (মোবাইল নম্বর)
                     </label>
                     <div className="relative">
                       <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-400">
                         <Phone size={16} />
                       </span>
                       <input
-                        type="text"
-                        placeholder="01711111111"
+                        type="tel"
+                        placeholder="017XXXXXXXX"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         required
@@ -540,7 +561,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">
-                      Full Delivery Address
+                      Full Delivery Address (ডেলিভারি ঠিকানা)
                     </label>
                     <div className="relative">
                       <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-400">
@@ -552,23 +573,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         required
-                        className="w-full pl-10 pr-4 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-transparent focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none text-sm text-zinc-900 dark:text-white transition"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1.5">
-                      Mobile Number
-                    </label>
-                    <div className="relative">
-                      <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-400">
-                        <Phone size={16} />
-                      </span>
-                      <input
-                        type="text"
-                        placeholder="+88017XXXXXXXX"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
                         className="w-full pl-10 pr-4 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-transparent focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none text-sm text-zinc-900 dark:text-white transition"
                       />
                     </div>

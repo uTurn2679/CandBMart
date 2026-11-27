@@ -134,6 +134,7 @@ model Order {
   // Customer Info snapshot
   customerName    String
   customerPhone   String
+  customerEmail   String?
   deliveryAddress String
   deliveryZone    String          // "INSIDE_DHAKA" or "OUTSIDE_DHAKA"
   

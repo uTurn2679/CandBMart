@@ -77,6 +77,10 @@ export default function AdminDashboard() {
   const [smsApiKey, setSmsApiKey] = useState("");
   const [smsSenderId, setSmsSenderId] = useState("");
   const [emailNotificationEnabled, setEmailNotificationEnabled] = useState(false);
+  const [smtpHost, setSmtpHost] = useState("smtp.gmail.com");
+  const [smtpPort, setSmtpPort] = useState("465");
+  const [smtpUser, setSmtpUser] = useState("");
+  const [smtpPass, setSmtpPass] = useState("");
   const [smtpFromEmail, setSmtpFromEmail] = useState("");
   const [settingsError, setSettingsError] = useState("");
   const [settingsSuccess, setSettingsSuccess] = useState("");
@@ -253,6 +257,10 @@ export default function AdminDashboard() {
         setSmsApiKey(data.settings.SMS_API_KEY || "");
         setSmsSenderId(data.settings.SMS_SENDER_ID || "");
         setEmailNotificationEnabled(data.settings.NOTIFICATION_EMAIL_ENABLED === "true");
+        setSmtpHost(data.settings.SMTP_HOST || "smtp.gmail.com");
+        setSmtpPort(data.settings.SMTP_PORT || "465");
+        setSmtpUser(data.settings.SMTP_USER || "");
+        setSmtpPass(data.settings.SMTP_PASS || "");
         setSmtpFromEmail(data.settings.SMTP_FROM_EMAIL || "");
       }
     } catch (e) {
@@ -434,6 +442,10 @@ export default function AdminDashboard() {
           SMS_API_KEY: smsApiKey,
           SMS_SENDER_ID: smsSenderId,
           NOTIFICATION_EMAIL_ENABLED: emailNotificationEnabled ? "true" : "false",
+          SMTP_HOST: smtpHost,
+          SMTP_PORT: smtpPort,
+          SMTP_USER: smtpUser,
+          SMTP_PASS: smtpPass,
           SMTP_FROM_EMAIL: smtpFromEmail,
         }),
       });
@@ -1887,15 +1899,64 @@ export default function AdminDashboard() {
                   </div>
 
                   {emailNotificationEnabled && (
-                    <div className="p-4 bg-orange-50/40 dark:bg-zinc-950/50 rounded-2xl border border-orange-100 dark:border-zinc-800">
-                      <label className="block text-[10px] font-bold text-zinc-500 mb-1">প্রেরক ইমেইল অ্যাড্রেস (Sender From Email)</label>
-                      <input
-                        type="email"
-                        value={smtpFromEmail}
-                        onChange={(e) => setSmtpFromEmail(e.target.value)}
-                        placeholder="noreply@grihokathon.com"
-                        className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
-                      />
+                    <div className="space-y-4 p-4 bg-orange-50/40 dark:bg-zinc-950/50 rounded-2xl border border-orange-100 dark:border-zinc-800">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 mb-1">SMTP Host</label>
+                          <input
+                            type="text"
+                            value={smtpHost}
+                            onChange={(e) => setSmtpHost(e.target.value)}
+                            placeholder="e.g. smtp.gmail.com"
+                            className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 mb-1">SMTP Port</label>
+                          <input
+                            type="text"
+                            value={smtpPort}
+                            onChange={(e) => setSmtpPort(e.target.value)}
+                            placeholder="465 (SSL) or 587 (TLS)"
+                            className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 mb-1">SMTP Email / Username</label>
+                          <input
+                            type="email"
+                            value={smtpUser}
+                            onChange={(e) => setSmtpUser(e.target.value)}
+                            placeholder="yourshop@gmail.com"
+                            className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 mb-1">SMTP Password / App Password</label>
+                          <input
+                            type="password"
+                            value={smtpPass}
+                            onChange={(e) => setSmtpPass(e.target.value)}
+                            placeholder="Gmail 16-character App Password"
+                            className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1">প্রেরক ইমেইল অ্যাড্রেস (Sender From Email / Display Name)</label>
+                        <input
+                          type="text"
+                          value={smtpFromEmail}
+                          onChange={(e) => setSmtpFromEmail(e.target.value)}
+                          placeholder='Grihokathon <noreply@grihokathon.com>'
+                          className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                        />
+                        <p className="text-[10px] text-zinc-400 mt-1">গ্রাহকের কাছে ইনভয়েস ও অর্ডারের পূর্ণ বিবরণ এই ইমেইল আইডি থেকে প্রেরিত হবে।</p>
+                      </div>
                     </div>
                   )}
                 </div>

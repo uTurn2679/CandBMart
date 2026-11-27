@@ -213,6 +213,7 @@ export const OrderScalarFieldEnum = {
   userId: 'userId',
   customerName: 'customerName',
   customerPhone: 'customerPhone',
+  customerEmail: 'customerEmail',
   deliveryAddress: 'deliveryAddress',
   deliveryZone: 'deliveryZone',
   subtotalAmount: 'subtotalAmount',

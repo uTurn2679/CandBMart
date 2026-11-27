@@ -126,7 +126,7 @@ export async function POST(request: Request) {
         orderNumber: order.orderNumber,
         customerName: order.customerName,
         customerPhone: order.customerPhone,
-        customerEmail: null,
+        customerEmail: order.customerEmail || null,
         totalAmount: order.totalAmount,
         status: mapped.orderStatus as any,
         courierName: "পাঠাও কুরিয়ার",

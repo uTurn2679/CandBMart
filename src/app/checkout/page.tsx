@@ -6,7 +6,7 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
-import { ShieldCheck, Truck, Percent, Gift, MapPin, Phone, CreditCard, ChevronLeft } from "lucide-react";
+import { ShieldCheck, Truck, Percent, Gift, MapPin, Phone, Mail, CreditCard, ChevronLeft } from "lucide-react";
 import { bdLocations } from "@/lib/bd-locations";
 
 export default function CheckoutPage() {
@@ -17,6 +17,7 @@ export default function CheckoutPage() {
   // Form states
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [roadArea, setRoadArea] = useState("");
   const [thana, setThana] = useState("");
   const [district, setDistrict] = useState("");
@@ -47,6 +48,7 @@ export default function CheckoutPage() {
     if (user) {
       setCustomerName(user.name || "");
       setCustomerPhone(user.phone_number || "");
+      setCustomerEmail(user.email || "");
         if (user.address) {
           const parts = user.address.split(',').map((s: string) => s.trim());
           if (parts.length === 3) {
@@ -163,6 +165,7 @@ export default function CheckoutPage() {
     const payload = {
       customerName,
       customerPhone,
+      customerEmail: customerEmail.trim() ? customerEmail.trim() : undefined,
       deliveryAddress,
       deliveryZone,
       paymentMethod,
@@ -274,6 +277,24 @@ export default function CheckoutPage() {
                         className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs font-semibold outline-none focus:border-brand-orange transition"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <Mail size={13} className="text-brand-orange" />
+                        <span>Email Address (ইমেইল অ্যাড্রেস)</span>
+                      </span>
+                      <span className="text-[10px] text-zinc-400 font-normal">অর্ডার তথ্য ও ইনভয়েস পেতে</span>
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="e.g. yourname@gmail.com"
+                      value={customerEmail}
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs font-semibold outline-none focus:border-brand-orange transition"
+                    />
+                    <p className="text-[10px] text-zinc-400 mt-1">অর্ডার নিশ্চিতকরণ, মেমো/চালান ও কুরিয়ার ট্র্যাকিংয়ের যাবতীয় তথ্য এই ইমেইলে স্বয়ংক্রিয়ভাবে চলে যাবে।</p>
                   </div>
 
                   <div className="bg-zinc-50/50 dark:bg-zinc-900/50 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-800/50 space-y-4">

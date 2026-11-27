@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import nodemailer from "nodemailer";
 
 export interface NotificationPayload {
   orderNumber: string;
@@ -39,88 +40,255 @@ export async function sendOrderNotification(payload: NotificationPayload) {
       config[s.key] = s.value;
     });
 
+    // 2. Fetch full order snapshot from database for complete email details
+    const orderRecord = await prisma.order.findUnique({
+      where: { orderNumber: payload.orderNumber },
+      include: {
+        items: {
+          include: {
+            product: { select: { name: true } },
+            variant: { select: { variantName: true, priceOverride: true } },
+          },
+        },
+        payment: true,
+        coupon: true,
+      },
+    });
+
+    const targetEmail = payload.customerEmail || orderRecord?.customerEmail || null;
+
     const smsEnabled = config["NOTIFICATION_SMS_ENABLED"] === "true";
-    const emailEnabled = config["NOTIFICATION_EMAIL_ENABLED"] === "true";
+    // Email is sent if enabled OR if customer provided their email and SMTP credentials exist
+    const emailEnabled = config["NOTIFICATION_EMAIL_ENABLED"] !== "false";
 
-    // Prepare message texts based on status
-    const { smsText, emailSubject, emailHtml } = generateTemplates(payload);
+    // Prepare message texts based on status and complete order data
+    const { smsText, emailSubject, emailHtml } = generateTemplates(payload, orderRecord);
 
-    // 2. Dispatch SMS
+    // 3. Dispatch SMS
     if (smsEnabled && payload.customerPhone) {
       await dispatchSms(payload.customerPhone, smsText, config).catch((e) =>
         console.error("SMS notification dispatch failed:", e)
       );
     } else {
-      console.log(`[Auto-Notification Preview] To: ${payload.customerPhone} | SMS: ${smsText}`);
+      console.log(`[Auto-SMS Preview] To: ${payload.customerPhone} | Message: ${smsText}`);
     }
 
-    // 3. Dispatch Email if email exists and enabled
-    if (emailEnabled && payload.customerEmail) {
-      await dispatchEmail(payload.customerEmail, emailSubject, emailHtml, config).catch((e) =>
+    // 4. Dispatch Email with all order information
+    if (emailEnabled && targetEmail) {
+      await dispatchEmail(targetEmail, emailSubject, emailHtml, config).catch((e) =>
         console.error("Email notification dispatch failed:", e)
       );
+    } else {
+      if (targetEmail) {
+        console.log(`[Auto-Email Preview] Email to: ${targetEmail} | Subject: ${emailSubject}`);
+      }
     }
   } catch (err) {
     console.error("Error in sendOrderNotification:", err);
   }
 }
 
-function generateTemplates(payload: NotificationPayload) {
+function generateTemplates(payload: NotificationPayload, order: any | null) {
   const { orderNumber, customerName, totalAmount, status, courierName, trackingCode } = payload;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://grihokathon.com";
+  const trackingUrl = `${appUrl}/order/${orderNumber}`;
 
   let smsText = "";
   let emailSubject = "";
-  let emailHtml = "";
+  let statusBadgeColor = "#f48721";
+  let statusTitle = "অর্ডার নিশ্চিত হয়েছে (Order Confirmed)";
 
   switch (status) {
     case "CONFIRMED":
-      smsText = `প্রিয় ${customerName}, গৃহকথন-এ আপনার অর্ডার #${orderNumber} নিশ্চিত হয়েছে। মোট মূল্য: ৳${totalAmount.toLocaleString()}। আপনার অর্ডারটি শীঘ্রই পাঠানো হবে। ট্র্যাকিং: ${process.env.NEXT_PUBLIC_APP_URL || ""}/order/${orderNumber}`;
-      emailSubject = `গৃহকথন: আপনার অর্ডার #${orderNumber} নিশ্চিত হয়েছে!`;
-      emailHtml = `
-        <div style="font-family: sans-serif; color: #18181b; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e4e4e7; rounded: 16px;">
-          <h2 style="color: #f48721;">ধন্যবাদ, ${customerName}!</h2>
-          <p>আপনার অর্ডারটি সফলভাবে নিশ্চিত হয়েছে।</p>
-          <div style="background: #f4f4f5; padding: 15px; border-radius: 12px; margin: 20px 0;">
-            <p style="margin: 0;"><strong>অর্ডার নাম্বার:</strong> #${orderNumber}</p>
-            <p style="margin: 5px 0 0;"><strong>মোট প্রদেয়:</strong> ৳${totalAmount.toLocaleString()}</p>
-          </div>
-          <p>আমরা দ্রুততম সময়ে আপনার অর্ডারটি ডেলিভারির জন্য প্রস্তুত করছি।</p>
-        </div>
-      `;
+      statusTitle = "আপনার অর্ডারটি সফলভাবে নিশ্চিত হয়েছে!";
+      statusBadgeColor = "#16a34a"; // green
+      smsText = `প্রিয় ${customerName}, গৃহকথন-এ আপনার অর্ডার #${orderNumber} নিশ্চিত হয়েছে। মোট মূল্য: ৳${totalAmount.toLocaleString()}। ট্র্যাকিং: ${trackingUrl}`;
+      emailSubject = `গৃহকথন: আপনার অর্ডার #${orderNumber} নিশ্চিত হয়েছে - অর্ডারের বিস্তারিত তথ্য`;
       break;
 
     case "SHIPPED":
     case "OUT_FOR_DELIVERY":
-      smsText = `প্রিয় ${customerName}, আপনার অর্ডার #${orderNumber} ডেলিভারির উদ্দেশ্যে পাঠানো হয়েছে${courierName ? ` (${courierName} এর মাধ্যমে)` : ""}। ${trackingCode ? `ট্র্যাকিং কোড: ${trackingCode}। ` : ""}গৃহকথন-এর সাথে থাকার জন্য ধন্যবাদ!`;
-      emailSubject = `গৃহকথন: আপনার অর্ডার #${orderNumber} ডেলিভারির জন্য বের হয়েছে!`;
-      emailHtml = `
-        <div style="font-family: sans-serif; color: #18181b; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e4e4e7;">
-          <h2 style="color: #f48721;">আপনার পার্সেলটি রাস্তায় রয়েছে!</h2>
-          <p>প্রিয় ${customerName}, আপনার অর্ডার #${orderNumber} ডেলিভারির উদ্দেশ্যে পাঠানো হয়েছে।</p>
-          ${courierName ? `<p><strong>কুরিয়ার:</strong> ${courierName}</p>` : ""}
-          ${trackingCode ? `<p><strong>ট্র্যাকিং কোড:</strong> ${trackingCode}</p>` : ""}
-          <p>দয়া করে ডেলিভারি ম্যানের কল রিসিভ করার জন্য ফোন সচল রাখুন।</p>
-        </div>
-      `;
+      statusTitle = "আপনার পার্সেলটি ডেলিভারির জন্য বের হয়েছে!";
+      statusBadgeColor = "#f48721"; // orange
+      smsText = `প্রিয় ${customerName}, আপনার অর্ডার #${orderNumber} ডেলিভারির উদ্দেশ্যে পাঠানো হয়েছে${courierName ? ` (${courierName})` : ""}। ${trackingCode ? `ট্র্যাকিং কোড: ${trackingCode}। ` : ""}গৃহকথন।`;
+      emailSubject = `গৃহকথন: আপনার অর্ডার #${orderNumber} ডেলিভারির জন্য পাঠানো হয়েছে`;
       break;
 
     case "DELIVERED":
-      smsText = `প্রিয় ${customerName}, আপনার অর্ডার #${orderNumber} সফলভাবে ডেলিভারি হয়েছে। আমাদের প্রোডাক্ট ব্যবহারের অভিজ্ঞতা শেয়ার করতে ওয়েবসাইটের রিভিউ সেকশনে আপনার মতামত জানান। ধন্যবাদ!`;
-      emailSubject = `গৃহকথন: আপনার অর্ডার #${orderNumber} সফলভাবে ডেলিভারি হয়েছে`;
-      emailHtml = `
-        <div style="font-family: sans-serif; color: #18181b; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e4e4e7;">
-          <h2 style="color: #10b981;">ডেলিভারি সম্পন্ন!</h2>
-          <p>প্রিয় ${customerName}, গৃহকথন থেকে আপনার অর্ডার #${orderNumber} সফলভাবে আপনার হাতে পৌঁছেছে।</p>
-          <p>প্রোডাক্টের ছবিসহ রিভিউ দিয়ে আমাদের পাশে থাকুন।</p>
-        </div>
-      `;
+      statusTitle = "আপনার অর্ডারটি সফলভাবে ডেলিভারি হয়েছে!";
+      statusBadgeColor = "#059669"; // emerald
+      smsText = `প্রিয় ${customerName}, আপনার অর্ডার #${orderNumber} সফলভাবে ডেলিভারি হয়েছে। আমাদের পণ্য ব্যবহারের অভিজ্ঞতা শেয়ার করতে রিভিউ দিন। ধন্যবাদ!`;
+      emailSubject = `গৃহকথন: অর্ডার #${orderNumber} ডেলিভারি সম্পন্ন হয়েছে`;
+      break;
+
+    case "CANCELLED":
+      statusTitle = "আপনার অর্ডারটি বাতিল করা হয়েছে";
+      statusBadgeColor = "#dc2626"; // red
+      smsText = `প্রিয় ${customerName}, আপনার অর্ডার #${orderNumber} টি বাতিল করা হয়েছে। প্রয়োজনে যোগাযোগ করুন। গৃহকথন।`;
+      emailSubject = `গৃহকথন: অর্ডার #${orderNumber} বাতিল সংক্রান্ত তথ্য`;
       break;
 
     default:
+      statusTitle = `অর্ডার স্ট্যাটাস আপডেট: ${status}`;
       smsText = `প্রিয় ${customerName}, আপনার অর্ডার #${orderNumber} এর বর্তমান অবস্থা: ${status}। গৃহকথন।`;
       emailSubject = `গৃহকথন: অর্ডার #${orderNumber} আপডেট`;
-      emailHtml = `<p>প্রিয় ${customerName}, আপনার অর্ডার #${orderNumber} এর স্ট্যাটাস আপডেট হয়েছে: ${status}।</p>`;
   }
+
+  // Generate full HTML itemized order receipt
+  const itemsHtml = (order?.items || [])
+    .map(
+      (item: any) => `
+        <tr style="border-bottom: 1px solid #f4f4f5;">
+          <td style="padding: 12px 8px; font-size: 13px; color: #18181b;">
+            <strong>${item.productName || item.product?.name || "Product"}</strong>
+            ${item.variantName ? `<br><span style="color: #71717a; font-size: 11px;">ভ্যারিয়েন্ট: ${item.variantName}</span>` : ""}
+          </td>
+          <td style="padding: 12px 8px; font-size: 13px; text-align: center; color: #52525b;">${item.quantity}</td>
+          <td style="padding: 12px 8px; font-size: 13px; text-align: right; color: #18181b; font-weight: 600;">৳${Number(item.price).toLocaleString()}</td>
+          <td style="padding: 12px 8px; font-size: 13px; text-align: right; color: #18181b; font-weight: bold;">৳${(Number(item.price) * item.quantity).toLocaleString()}</td>
+        </tr>
+      `
+    )
+    .join("");
+
+  const emailHtml = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>${emailSubject}</title>
+    </head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; margin: 0; padding: 24px 12px; color: #18181b;">
+      <div style="max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 20px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
+        
+        <!-- Header Banner -->
+        <div style="background: linear-gradient(135deg, #18181b 0%, #27272a 100%); padding: 28px 24px; text-align: center;">
+          <h1 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px;">গৃহকথন <span style="color: #f48721;">Grihokathon</span></h1>
+          <p style="color: #a1a1aa; margin: 6px 0 0 0; font-size: 12px; font-weight: 500;">আপনার বিশ্বস্ত হোম ডেকর ও লাইফস্টাইল পার্টনার</p>
+        </div>
+
+        <div style="padding: 28px 24px;">
+          <!-- Status Banner -->
+          <div style="background: #fcfcfd; border: 1px solid #f1f5f9; border-left: 4px solid ${statusBadgeColor}; padding: 16px; border-radius: 12px; margin-bottom: 24px;">
+            <h2 style="margin: 0; font-size: 16px; color: #09090b; font-weight: 700;">${statusTitle}</h2>
+            <p style="margin: 6px 0 0 0; font-size: 13px; color: #52525b; line-height: 1.5;">
+              প্রিয় <strong>${customerName}</strong>, গৃহকথনে অর্ডার করার জন্য আপনাকে ধন্যবাদ। নিচে আপনার অর্ডারের যাবতীয় তথ্যাদি ও ইনভয়েস সংযুক্ত করা হলো।
+            </p>
+          </div>
+
+          <!-- Order Summary Meta Card -->
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; border: 1px solid #f1f5f9;">
+            <tr>
+              <td style="padding: 12px 16px; font-size: 12px; color: #64748b; width: 50%;">
+                <strong>অর্ডার নাম্বার:</strong> <span style="color: #0f172a; font-weight: bold;">#${orderNumber}</span>
+              </td>
+              <td style="padding: 12px 16px; font-size: 12px; color: #64748b; width: 50%; text-align: right;">
+                <strong>অর্ডার তারিখ:</strong> <span style="color: #0f172a;">${order?.createdAt ? new Date(order.createdAt).toLocaleDateString("bn-BD", { day: "numeric", month: "short", year: "numeric" }) : new Date().toLocaleDateString()}</span>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 12px 16px; font-size: 12px; color: #64748b; width: 50%; border-top: 1px solid #f1f5f9;">
+                <strong>পেমেন্ট মেথড:</strong> <span style="color: #0f172a; font-weight: bold;">${order?.payment?.paymentMethod || "ক্যাশ অন ডেলিভারি (COD)"}</span>
+              </td>
+              <td style="padding: 12px 16px; font-size: 12px; color: #64748b; width: 50%; text-align: right; border-top: 1px solid #f1f5f9;">
+                <strong>পেমেন্ট স্ট্যাটাস:</strong> <span style="color: #16a34a; font-weight: bold;">${order?.paymentStatus || "PENDING"}</span>
+              </td>
+            </tr>
+            ${
+              courierName
+                ? `
+            <tr>
+              <td style="padding: 12px 16px; font-size: 12px; color: #64748b; width: 50%; border-top: 1px solid #f1f5f9;">
+                <strong>কুরিয়ার সার্ভিস:</strong> <span style="color: #0f172a; font-weight: bold;">${courierName}</span>
+              </td>
+              <td style="padding: 12px 16px; font-size: 12px; color: #64748b; width: 50%; text-align: right; border-top: 1px solid #f1f5f9;">
+                <strong>ট্র্যাকিং কোড:</strong> <span style="color: #f48721; font-weight: bold;">${trackingCode || "N/A"}</span>
+              </td>
+            </tr>
+            `
+                : ""
+            }
+          </table>
+
+          <!-- Shipping Address -->
+          <div style="margin-bottom: 24px; padding: 14px 16px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;">
+            <p style="margin: 0 0 6px 0; font-size: 11px; text-transform: uppercase; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">ডেলিভারি ঠিকানা (Shipping Details)</p>
+            <p style="margin: 0; font-size: 13px; font-weight: 600; color: #1e293b;">${customerName} (${payload.customerPhone})</p>
+            <p style="margin: 4px 0 0 0; font-size: 12px; color: #475569;">${order?.deliveryAddress || "ঠিকানা সংরক্ষিত"}</p>
+          </div>
+
+          <!-- Product Items Table -->
+          <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
+            <thead>
+              <tr style="background: #f1f5f9; text-transform: uppercase; font-size: 10px; font-weight: 800; color: #475569; letter-spacing: 0.5px;">
+                <th style="padding: 10px 8px; text-align: left; border-radius: 8px 0 0 8px;">পণ্য (Product)</th>
+                <th style="padding: 10px 8px; text-align: center;">পরিমাণ</th>
+                <th style="padding: 10px 8px; text-align: right;">মূল্য</th>
+                <th style="padding: 10px 8px; text-align: right; border-radius: 0 8px 8px 0;">মোট</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${
+                itemsHtml ||
+                `
+                <tr>
+                  <td colspan="4" style="padding: 12px; text-align: center; color: #64748b; font-size: 12px;">অর্ডারের পণ্যসমূহ #${orderNumber}</td>
+                </tr>
+              `
+              }
+            </tbody>
+          </table>
+
+          <!-- Calculation Summary -->
+          <div style="background: #f8fafc; border-radius: 12px; padding: 16px; border: 1px solid #f1f5f9; margin-bottom: 28px;">
+            <table style="width: 100%; font-size: 13px; border-collapse: collapse;">
+              <tr>
+                <td style="padding: 4px 0; color: #64748b;">সাবটোটাল (Subtotal):</td>
+                <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #0f172a;">৳${Number(order?.subtotalAmount || totalAmount).toLocaleString()}</td>
+              </tr>
+              <tr>
+                <td style="padding: 4px 0; color: #64748b;">ডেলিভারি চার্জ (Delivery Charge):</td>
+                <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #0f172a;">৳${Number(order?.deliveryCharge || 0).toLocaleString()}</td>
+              </tr>
+              ${
+                order?.discountAmount > 0
+                  ? `
+              <tr>
+                <td style="padding: 4px 0; color: #16a34a;">কুপন ডিসকাউন্ট (Discount):</td>
+                <td style="padding: 4px 0; text-align: right; font-weight: 600; color: #16a34a;">-৳${Number(order.discountAmount).toLocaleString()}</td>
+              </tr>
+              `
+                  : ""
+              }
+              <tr style="border-top: 1px solid #e2e8f0;">
+                <td style="padding: 12px 0 4px 0; font-size: 15px; font-weight: 800; color: #09090b;">সর্বমোট প্রদেয় (Grand Total):</td>
+                <td style="padding: 12px 0 4px 0; font-size: 16px; font-weight: 900; color: #f48721; text-align: right;">৳${totalAmount.toLocaleString()}</td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Action Button: Track Order -->
+          <div style="text-align: center; margin-bottom: 24px;">
+            <a href="${trackingUrl}" style="display: inline-block; background-color: #f48721; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 14px 32px; border-radius: 12px; box-shadow: 0 4px 12px rgba(244, 135, 33, 0.25);">
+              অর্ডার লাইভ ট্র্যাক করুন (Track Order) ➔
+            </a>
+          </div>
+
+          <p style="text-align: center; font-size: 11px; color: #94a3b8; margin: 0;">
+            যেকোনো সহায়তায় আমাদের হটলাইনে কল করতে পারেন অথবা ফেসবুক পেইজে মেসেজ দিন।
+          </p>
+        </div>
+
+        <!-- Footer -->
+        <div style="background: #f8fafc; border-top: 1px solid #f1f5f9; padding: 16px 24px; text-align: center; font-size: 11px; color: #64748b;">
+          <p style="margin: 0;">© ${new Date().getFullYear()} গৃহকথন (Grihokathon). সর্বস্বত্ব সংরক্ষিত।</p>
+        </div>
+
+      </div>
+    </body>
+    </html>
+  `;
 
   return { smsText, emailSubject, emailHtml };
 }
@@ -177,9 +345,35 @@ async function dispatchSms(phoneNumber: string, message: string, config: Record<
   }
 }
 
-// Basic Email Dispatcher (Supports REST SMTP / SendGrid / Custom webhook fallback)
+// Nodemailer Real SMTP Email Dispatcher
 async function dispatchEmail(to: string, subject: string, html: string, config: Record<string, string>) {
-  // If SMTP or webhook configured
-  const fromEmail = config["SMTP_FROM_EMAIL"] || "no-reply@grihokathon.com";
-  console.log(`[Email Notification Triggered] To: ${to} | Subject: ${subject}`);
+  const host = config["SMTP_HOST"] || process.env.SMTP_HOST || "smtp.gmail.com";
+  const port = parseInt(config["SMTP_PORT"] || process.env.SMTP_PORT || "465", 10);
+  const user = config["SMTP_USER"] || process.env.SMTP_USER || "";
+  const pass = config["SMTP_PASS"] || process.env.SMTP_PASS || "";
+  const fromEmail = config["SMTP_FROM_EMAIL"] || process.env.SMTP_FROM_EMAIL || user || "Grihokathon <noreply@grihokathon.com>";
+
+  if (!user || !pass) {
+    console.warn(`[Email Notification Queued] SMTP not configured. To: ${to} | Subject: ${subject}`);
+    return;
+  }
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465, // true for 465, false for 587
+    auth: {
+      user,
+      pass,
+    },
+  });
+
+  const info = await transporter.sendMail({
+    from: fromEmail,
+    to,
+    subject,
+    html,
+  });
+
+  console.log(`[Email Sent Successfully] MessageId: ${info.messageId} to ${to}`);
 }

@@ -46,6 +46,7 @@ export type OrderMinAggregateOutputType = {
   userId: string | null
   customerName: string | null
   customerPhone: string | null
+  customerEmail: string | null
   deliveryAddress: string | null
   deliveryZone: string | null
   subtotalAmount: number | null
@@ -65,6 +66,7 @@ export type OrderMaxAggregateOutputType = {
   userId: string | null
   customerName: string | null
   customerPhone: string | null
+  customerEmail: string | null
   deliveryAddress: string | null
   deliveryZone: string | null
   subtotalAmount: number | null
@@ -84,6 +86,7 @@ export type OrderCountAggregateOutputType = {
   userId: number
   customerName: number
   customerPhone: number
+  customerEmail: number
   deliveryAddress: number
   deliveryZone: number
   subtotalAmount: number
@@ -119,6 +122,7 @@ export type OrderMinAggregateInputType = {
   userId?: true
   customerName?: true
   customerPhone?: true
+  customerEmail?: true
   deliveryAddress?: true
   deliveryZone?: true
   subtotalAmount?: true
@@ -138,6 +142,7 @@ export type OrderMaxAggregateInputType = {
   userId?: true
   customerName?: true
   customerPhone?: true
+  customerEmail?: true
   deliveryAddress?: true
   deliveryZone?: true
   subtotalAmount?: true
@@ -157,6 +162,7 @@ export type OrderCountAggregateInputType = {
   userId?: true
   customerName?: true
   customerPhone?: true
+  customerEmail?: true
   deliveryAddress?: true
   deliveryZone?: true
   subtotalAmount?: true
@@ -263,6 +269,7 @@ export type OrderGroupByOutputType = {
   userId: string | null
   customerName: string
   customerPhone: string
+  customerEmail: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -305,6 +312,7 @@ export type OrderWhereInput = {
   userId?: Prisma.StringNullableFilter<"Order"> | string | null
   customerName?: Prisma.StringFilter<"Order"> | string
   customerPhone?: Prisma.StringFilter<"Order"> | string
+  customerEmail?: Prisma.StringNullableFilter<"Order"> | string | null
   deliveryAddress?: Prisma.StringFilter<"Order"> | string
   deliveryZone?: Prisma.StringFilter<"Order"> | string
   subtotalAmount?: Prisma.FloatFilter<"Order"> | number
@@ -329,6 +337,7 @@ export type OrderOrderByWithRelationInput = {
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   customerName?: Prisma.SortOrder
   customerPhone?: Prisma.SortOrder
+  customerEmail?: Prisma.SortOrderInput | Prisma.SortOrder
   deliveryAddress?: Prisma.SortOrder
   deliveryZone?: Prisma.SortOrder
   subtotalAmount?: Prisma.SortOrder
@@ -356,6 +365,7 @@ export type OrderWhereUniqueInput = Prisma.AtLeast<{
   userId?: Prisma.StringNullableFilter<"Order"> | string | null
   customerName?: Prisma.StringFilter<"Order"> | string
   customerPhone?: Prisma.StringFilter<"Order"> | string
+  customerEmail?: Prisma.StringNullableFilter<"Order"> | string | null
   deliveryAddress?: Prisma.StringFilter<"Order"> | string
   deliveryZone?: Prisma.StringFilter<"Order"> | string
   subtotalAmount?: Prisma.FloatFilter<"Order"> | number
@@ -380,6 +390,7 @@ export type OrderOrderByWithAggregationInput = {
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   customerName?: Prisma.SortOrder
   customerPhone?: Prisma.SortOrder
+  customerEmail?: Prisma.SortOrderInput | Prisma.SortOrder
   deliveryAddress?: Prisma.SortOrder
   deliveryZone?: Prisma.SortOrder
   subtotalAmount?: Prisma.SortOrder
@@ -407,6 +418,7 @@ export type OrderScalarWhereWithAggregatesInput = {
   userId?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   customerName?: Prisma.StringWithAggregatesFilter<"Order"> | string
   customerPhone?: Prisma.StringWithAggregatesFilter<"Order"> | string
+  customerEmail?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   deliveryAddress?: Prisma.StringWithAggregatesFilter<"Order"> | string
   deliveryZone?: Prisma.StringWithAggregatesFilter<"Order"> | string
   subtotalAmount?: Prisma.FloatWithAggregatesFilter<"Order"> | number
@@ -425,6 +437,7 @@ export type OrderCreateInput = {
   orderNumber: string
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -448,6 +461,7 @@ export type OrderUncheckedCreateInput = {
   userId?: string | null
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -469,6 +483,7 @@ export type OrderUpdateInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -492,6 +507,7 @@ export type OrderUncheckedUpdateInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -514,6 +530,7 @@ export type OrderCreateManyInput = {
   userId?: string | null
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -532,6 +549,7 @@ export type OrderUpdateManyMutationInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -550,6 +568,7 @@ export type OrderUncheckedUpdateManyInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -579,6 +598,7 @@ export type OrderCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   customerName?: Prisma.SortOrder
   customerPhone?: Prisma.SortOrder
+  customerEmail?: Prisma.SortOrder
   deliveryAddress?: Prisma.SortOrder
   deliveryZone?: Prisma.SortOrder
   subtotalAmount?: Prisma.SortOrder
@@ -605,6 +625,7 @@ export type OrderMaxOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   customerName?: Prisma.SortOrder
   customerPhone?: Prisma.SortOrder
+  customerEmail?: Prisma.SortOrder
   deliveryAddress?: Prisma.SortOrder
   deliveryZone?: Prisma.SortOrder
   subtotalAmount?: Prisma.SortOrder
@@ -624,6 +645,7 @@ export type OrderMinOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   customerName?: Prisma.SortOrder
   customerPhone?: Prisma.SortOrder
+  customerEmail?: Prisma.SortOrder
   deliveryAddress?: Prisma.SortOrder
   deliveryZone?: Prisma.SortOrder
   subtotalAmount?: Prisma.SortOrder
@@ -780,6 +802,7 @@ export type OrderCreateWithoutUserInput = {
   orderNumber: string
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -801,6 +824,7 @@ export type OrderUncheckedCreateWithoutUserInput = {
   orderNumber: string
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -852,6 +876,7 @@ export type OrderScalarWhereInput = {
   userId?: Prisma.StringNullableFilter<"Order"> | string | null
   customerName?: Prisma.StringFilter<"Order"> | string
   customerPhone?: Prisma.StringFilter<"Order"> | string
+  customerEmail?: Prisma.StringNullableFilter<"Order"> | string | null
   deliveryAddress?: Prisma.StringFilter<"Order"> | string
   deliveryZone?: Prisma.StringFilter<"Order"> | string
   subtotalAmount?: Prisma.FloatFilter<"Order"> | number
@@ -870,6 +895,7 @@ export type OrderCreateWithoutCouponInput = {
   orderNumber: string
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -892,6 +918,7 @@ export type OrderUncheckedCreateWithoutCouponInput = {
   userId?: string | null
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -938,6 +965,7 @@ export type OrderCreateWithoutItemsInput = {
   orderNumber: string
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -960,6 +988,7 @@ export type OrderUncheckedCreateWithoutItemsInput = {
   userId?: string | null
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -996,6 +1025,7 @@ export type OrderUpdateWithoutItemsInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1018,6 +1048,7 @@ export type OrderUncheckedUpdateWithoutItemsInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1038,6 +1069,7 @@ export type OrderCreateWithoutPaymentInput = {
   orderNumber: string
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -1060,6 +1092,7 @@ export type OrderUncheckedCreateWithoutPaymentInput = {
   userId?: string | null
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -1096,6 +1129,7 @@ export type OrderUpdateWithoutPaymentInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1118,6 +1152,7 @@ export type OrderUncheckedUpdateWithoutPaymentInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1138,6 +1173,7 @@ export type OrderCreateWithoutTrackingHistoryInput = {
   orderNumber: string
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -1160,6 +1196,7 @@ export type OrderUncheckedCreateWithoutTrackingHistoryInput = {
   userId?: string | null
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -1196,6 +1233,7 @@ export type OrderUpdateWithoutTrackingHistoryInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1218,6 +1256,7 @@ export type OrderUncheckedUpdateWithoutTrackingHistoryInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1238,6 +1277,7 @@ export type OrderCreateManyUserInput = {
   orderNumber: string
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -1256,6 +1296,7 @@ export type OrderUpdateWithoutUserInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1277,6 +1318,7 @@ export type OrderUncheckedUpdateWithoutUserInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1298,6 +1340,7 @@ export type OrderUncheckedUpdateManyWithoutUserInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1317,6 +1360,7 @@ export type OrderCreateManyCouponInput = {
   userId?: string | null
   customerName: string
   customerPhone: string
+  customerEmail?: string | null
   deliveryAddress: string
   deliveryZone: string
   subtotalAmount: number
@@ -1334,6 +1378,7 @@ export type OrderUpdateWithoutCouponInput = {
   orderNumber?: Prisma.StringFieldUpdateOperationsInput | string
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1356,6 +1401,7 @@ export type OrderUncheckedUpdateWithoutCouponInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1377,6 +1423,7 @@ export type OrderUncheckedUpdateManyWithoutCouponInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   customerName?: Prisma.StringFieldUpdateOperationsInput | string
   customerPhone?: Prisma.StringFieldUpdateOperationsInput | string
+  customerEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveryAddress?: Prisma.StringFieldUpdateOperationsInput | string
   deliveryZone?: Prisma.StringFieldUpdateOperationsInput | string
   subtotalAmount?: Prisma.FloatFieldUpdateOperationsInput | number
@@ -1435,6 +1482,7 @@ export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   userId?: boolean
   customerName?: boolean
   customerPhone?: boolean
+  customerEmail?: boolean
   deliveryAddress?: boolean
   deliveryZone?: boolean
   subtotalAmount?: boolean
@@ -1460,6 +1508,7 @@ export type OrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   userId?: boolean
   customerName?: boolean
   customerPhone?: boolean
+  customerEmail?: boolean
   deliveryAddress?: boolean
   deliveryZone?: boolean
   subtotalAmount?: boolean
@@ -1481,6 +1530,7 @@ export type OrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   userId?: boolean
   customerName?: boolean
   customerPhone?: boolean
+  customerEmail?: boolean
   deliveryAddress?: boolean
   deliveryZone?: boolean
   subtotalAmount?: boolean
@@ -1502,6 +1552,7 @@ export type OrderSelectScalar = {
   userId?: boolean
   customerName?: boolean
   customerPhone?: boolean
+  customerEmail?: boolean
   deliveryAddress?: boolean
   deliveryZone?: boolean
   subtotalAmount?: boolean
@@ -1515,7 +1566,7 @@ export type OrderSelectScalar = {
   updatedAt?: boolean
 }
 
-export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orderNumber" | "userId" | "customerName" | "customerPhone" | "deliveryAddress" | "deliveryZone" | "subtotalAmount" | "deliveryCharge" | "couponId" | "discountAmount" | "totalAmount" | "orderStatus" | "paymentStatus" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
+export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "orderNumber" | "userId" | "customerName" | "customerPhone" | "customerEmail" | "deliveryAddress" | "deliveryZone" | "subtotalAmount" | "deliveryCharge" | "couponId" | "discountAmount" | "totalAmount" | "orderStatus" | "paymentStatus" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
 export type OrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.Order$userArgs<ExtArgs>
   coupon?: boolean | Prisma.Order$couponArgs<ExtArgs>
@@ -1548,6 +1599,7 @@ export type $OrderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     userId: string | null
     customerName: string
     customerPhone: string
+    customerEmail: string | null
     deliveryAddress: string
     deliveryZone: string
     subtotalAmount: number
@@ -1992,6 +2044,7 @@ export interface OrderFieldRefs {
   readonly userId: Prisma.FieldRef<"Order", 'String'>
   readonly customerName: Prisma.FieldRef<"Order", 'String'>
   readonly customerPhone: Prisma.FieldRef<"Order", 'String'>
+  readonly customerEmail: Prisma.FieldRef<"Order", 'String'>
   readonly deliveryAddress: Prisma.FieldRef<"Order", 'String'>
   readonly deliveryZone: Prisma.FieldRef<"Order", 'String'>
   readonly subtotalAmount: Prisma.FieldRef<"Order", 'Float'>
