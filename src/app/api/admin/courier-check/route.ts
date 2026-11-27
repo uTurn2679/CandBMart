@@ -122,42 +122,56 @@ export async function GET(request: Request) {
       steadfastData.error = "NO_API_KEY";
     }
 
-    // 4. Combined Aggregation (Multi-Courier + Internal Store History)
-    const combinedTotal = steadfastData.totalParcels + internalTotal;
-    const combinedDelivered = steadfastData.deliveredParcels + internalDelivered;
-    const combinedCancelled = steadfastData.cancelledParcels + internalCancelled;
+    // 4. Combined Aggregation (Completed Courier + Internal Store History)
+    // NOTE: Pending orders that are currently in progress must NOT count as delivery failures!
+    const completedDelivered = steadfastData.deliveredParcels + internalDelivered;
+    const completedCancelled = steadfastData.cancelledParcels + internalCancelled;
+    const completedTotal = completedDelivered + completedCancelled;
+    const allParcelsTotal = completedTotal + internalPending;
 
     const deliverySuccessRate =
-      combinedTotal > 0 ? Math.round((combinedDelivered / combinedTotal) * 100) : null;
+      completedTotal > 0 ? Math.round((completedDelivered / completedTotal) * 100) : 100;
     const returnRate =
-      combinedTotal > 0 ? Math.round((combinedCancelled / combinedTotal) * 100) : null;
+      completedTotal > 0 ? Math.round((completedCancelled / completedTotal) * 100) : 0;
 
-    // 5. Fraud Risk Assessment Algorithm
-    let riskLevel: "SAFE" | "MODERATE" | "HIGH_RISK" | "NEW" = "NEW";
-    let riskTitle = "নতুন গ্রাহক (New Customer)";
-    let recommendation = "এই নম্বরে আগের কোনো কুরিয়ার রেকর্ড পাওয়া যায়নি। প্রথম অর্ডারের জন্য ফোন দিয়ে ঠিকানা নিশ্চিত হোন।";
-    let riskColor = "blue"; // blue, emerald, amber, rose
+    // 5. Intelligent Fraud Risk Assessment Algorithm
+    // High Risk should ONLY show when customer genuinely does NOT receive products or has high returns!
+    let riskLevel: "SAFE" | "MODERATE" | "HIGH_RISK" | "NORMAL" = "NORMAL";
+    let riskTitle = "স্বাভাবিক / সাধারণ গ্রাহক (Normal)";
+    let recommendation = "এই নম্বরে কোনো নেতিবাচক রিটার্ন রেকর্ড নেই। স্বাভাবিক নিয়মে অর্ডার প্রসেস করুন।";
+    let riskColor: "emerald" | "amber" | "rose" | "blue" = "emerald";
 
-    if (combinedTotal === 0) {
-      riskLevel = "NEW";
-      riskTitle = "নতুন গ্রাহক (New Customer)";
-      recommendation = "এই নম্বরে বিগত কোনো ডেলিভারি বা রিটার্ন রেকর্ড নেই। ফোন করে অর্ডার নিশ্চিত করুন।";
-      riskColor = "blue";
-    } else if (deliverySuccessRate !== null && deliverySuccessRate >= 80 && combinedCancelled <= 1) {
-      riskLevel = "SAFE";
-      riskTitle = "নিরাপদ গ্রাহক (Safe Buyer)";
-      recommendation = `এই গ্রাহক কুরিয়ারে ${deliverySuccessRate}% পার্সেল সফলভাবে রিসিভ করেছেন। ক্যাশ অন ডেলিভারিতে নিশ্চিন্তে পাঠানো যাবে।`;
-      riskColor = "emerald";
-    } else if (deliverySuccessRate !== null && deliverySuccessRate >= 60) {
-      riskLevel = "MODERATE";
-      riskTitle = "মাঝারি ঝুঁকি (Moderate Risk)";
-      recommendation = `এই নম্বরে কিছু রিটার্ন রয়েছে (${combinedCancelled} টি রিটার্ন)। পার্সেল পাঠানোর আগে ফোনে কথা বলে অর্ডার নিশ্চিত করুন।`;
-      riskColor = "amber";
-    } else {
+    // CASE 1: High Risk (Customer never receives products OR has frequent/high returns)
+    if (
+      (completedDelivered === 0 && completedCancelled >= 1) ||
+      (completedCancelled >= 2 && returnRate >= 40) ||
+      (completedCancelled >= 3)
+    ) {
       riskLevel = "HIGH_RISK";
       riskTitle = "উচ্চ ঝুঁকিপূর্ণ ও ভুয়া অর্ডারের সম্ভাবনা (High Risk)";
-      recommendation = `সতর্কতা! এই গ্রাহকের রিটার্ন সংখ্যা বেশি (${combinedCancelled} টি ক্যানসেল/রিটার্ন, সাকসেস মাত্র ${deliverySuccessRate ?? 0}%)। ভুয়া অর্ডারের ক্ষতি এড়াতে ডেলিভারি চার্জ অগ্রিম (Advance) নেওয়ার পরামর্শ দেওয়া হচ্ছে।`;
+      recommendation = `সতর্কতা! এই গ্রাহকের রিটার্ন সংখ্যা বেশি (${completedCancelled} টি রিটার্ন, সাকসেস মাত্র ${deliverySuccessRate}%)। পণ্য রিসিভ না করার ঝুঁকি রয়েছে। ডেলিভারি চার্জ অগ্রিম নেওয়া বা ফোনে নিশ্চিত হওয়া বাঞ্ছনীয়।`;
       riskColor = "rose";
+    }
+    // CASE 2: Moderate Risk (Customer has some cancellations, but also has successfully received orders)
+    else if (completedCancelled >= 1 && returnRate >= 20) {
+      riskLevel = "MODERATE";
+      riskTitle = "মাঝারি ঝুঁকি (Moderate Risk)";
+      recommendation = `এই গ্রাহকের কুরিয়ারে কিছু রিটার্ন রেকর্ড রয়েছে (${completedCancelled} টি রিটার্ন)। পার্সেল পাঠানোর আগে ফোনে কথা বলে ঠিকানা নিশ্চিত করুন।`;
+      riskColor = "amber";
+    }
+    // CASE 3: Low Risk / Safe Buyer (Good delivery history, zero or very low cancellations)
+    else if (completedDelivered >= 1 && (completedCancelled === 0 || returnRate < 20)) {
+      riskLevel = "SAFE";
+      riskTitle = "ঝুঁকিমুক্ত ও বিশ্বস্ত গ্রাহক (Low Risk)";
+      recommendation = `নিরাপদ গ্রাহক! সফলভাবে পার্সেল রিসিভ করার হার ${deliverySuccessRate}%, রিটার্ন মাত্র ${completedCancelled} টি। ক্যাশ অন ডেলিভারিতে নিশ্চিন্তে পাঠানো যাবে।`;
+      riskColor = "emerald";
+    }
+    // CASE 4: Normal / New Customer (0 cancellations, no negative track record)
+    else {
+      riskLevel = "NORMAL";
+      riskTitle = "স্বাভাবিক / সাধারণ গ্রাহক (Normal)";
+      recommendation = "এই নম্বরে কোনো নেতিবাচক রিটার্ন হিস্ট্রি নেই। নিশ্চিন্তে অর্ডার প্রসেস করুন।";
+      riskColor = "emerald";
     }
 
     return NextResponse.json({
@@ -168,11 +182,11 @@ export async function GET(request: Request) {
       riskColor,
       recommendation,
       stats: {
-        totalParcels: combinedTotal,
-        deliveredParcels: combinedDelivered,
-        cancelledParcels: combinedCancelled,
-        deliverySuccessRate: deliverySuccessRate !== null ? `${deliverySuccessRate}%` : "N/A",
-        returnRate: returnRate !== null ? `${returnRate}%` : "N/A",
+        totalParcels: allParcelsTotal,
+        deliveredParcels: completedDelivered,
+        cancelledParcels: completedCancelled,
+        deliverySuccessRate: `${deliverySuccessRate}%`,
+        returnRate: `${returnRate}%`,
         otherShopsDelivered: steadfastData.deliveredParcels,
         otherShopsCancelled: steadfastData.cancelledParcels,
         otherShopsTotal: steadfastData.totalParcels,

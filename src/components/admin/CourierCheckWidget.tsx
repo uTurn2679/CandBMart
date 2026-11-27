@@ -16,7 +16,7 @@ import {
 
 export interface CourierCheckData {
   phone: string;
-  riskLevel: "SAFE" | "MODERATE" | "HIGH_RISK" | "NEW";
+  riskLevel: "SAFE" | "MODERATE" | "HIGH_RISK" | "NEW" | "NORMAL";
   riskTitle: string;
   riskColor: "emerald" | "amber" | "rose" | "blue";
   recommendation: string;
@@ -171,29 +171,29 @@ export default function CourierCheckWidget({
         
         {/* Total Parcels */}
         <div className="p-2.5 rounded-xl bg-white/90 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
-          <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 block uppercase">অন্যান্য শপে মোট পার্সেল</span>
+          <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 block uppercase">মোট কুরিয়ার পার্সেল</span>
           <span className="text-lg font-black text-zinc-900 dark:text-white mt-0.5 block">
             {stats.totalParcels} <span className="text-[10px] font-bold text-zinc-400">টি</span>
           </span>
           <span className="text-[9px] font-bold text-zinc-400">
-            সর্বমোট বুকিং
+            সর্বমোট পার্সেল
           </span>
         </div>
 
-        {/* Delivered Parcels from other shops */}
+        {/* Delivered Parcels */}
         <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-          <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 block uppercase">অন্য শপ থেকে রিসিভ</span>
+          <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 block uppercase">সফল ডেলিভারি রিসিভ</span>
           <span className="text-lg font-black text-emerald-600 dark:text-emerald-300 mt-0.5 block">
             {stats.deliveredParcels} <span className="text-[10px] font-bold text-emerald-700/70">টি</span>
           </span>
           <span className="text-[9px] font-black text-emerald-700 dark:text-emerald-400">
-            {stats.deliverySuccessRate} ডেলিভারি সাকসেস
+            {stats.deliverySuccessRate} সাকসেস রেট
           </span>
         </div>
 
-        {/* Returned Parcels from other shops */}
+        {/* Returned Parcels */}
         <div className="p-2.5 rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800">
-          <span className="text-[10px] font-extrabold text-rose-700 dark:text-rose-400 block uppercase">অন্য শপ থেকে রিটার্ন</span>
+          <span className="text-[10px] font-extrabold text-rose-700 dark:text-rose-400 block uppercase">ক্যানসেল / রিটার্ন</span>
           <span className="text-lg font-black text-rose-600 dark:text-rose-400 mt-0.5 block">
             {stats.cancelledParcels} <span className="text-[10px] font-bold text-rose-700/70">টি</span>
           </span>
