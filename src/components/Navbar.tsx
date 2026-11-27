@@ -22,6 +22,7 @@ import CartDrawer from "./CartDrawer";
 import { ProductCard, ProductType } from "./ProductCard";
 
 interface NavbarProps {
+  searchQuery?: string;
   onSearchChange?: (val: string) => void;
   selectedCategory?: string;
   onCategoryChange?: (slug: string) => void;
@@ -36,6 +37,7 @@ const C_AND_B_MART_CATEGORIES = [
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({ 
+  searchQuery: externalSearchQuery,
   onSearchChange, 
   selectedCategory, 
   onCategoryChange 
@@ -44,13 +46,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { cartCount } = useCart();
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(externalSearchQuery || "");
   const [suggestions, setSuggestions] = useState<ProductType[]>([]);
   const [suggestCategories, setSuggestCategories] = useState<Array<{ name: string; slug: string }>>([]);
   const [popularKeywords, setPopularKeywords] = useState<Array<{ label: string; query: string; category?: string }>>([]);
   const [suggestedCorrection, setSuggestedCorrection] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+
+  // Sync with external search query if provided
+  useEffect(() => {
+    if (externalSearchQuery !== undefined) {
+      setSearchQuery(externalSearchQuery);
+    }
+  }, [externalSearchQuery]);
 
   // Fetch auto-complete suggestions & typo corrections
   useEffect(() => {
@@ -102,8 +111,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     setShowSuggestions(false);
     if (onSearchChange) {
       onSearchChange(finalQ);
+      // Scroll to catalog section smoothly
+      const catalogEl = document.getElementById("catalog");
+      if (catalogEl) {
+        catalogEl.scrollIntoView({ behavior: "smooth" });
+      }
     } else {
-      window.location.href = `/?q=${encodeURIComponent(finalQ)}`;
+      window.location.href = `/?q=${encodeURIComponent(finalQ)}#catalog`;
     }
   };
 
@@ -177,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="relative w-full">
               <input
                 type="text"
-                placeholder="স্মার্ট সার্চ: নাম, ক্যাটাগরি, সাইজ, কালার..."
+                placeholder="search your product..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -415,7 +429,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <input
               type="text"
-              placeholder="স্মার্ট সার্চ: নাম, ক্যাটাগরি, সাইজ..."
+              placeholder="search your product..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);

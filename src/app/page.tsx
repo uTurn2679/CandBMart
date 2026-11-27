@@ -663,9 +663,15 @@ export default function CatalogPage() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const cat = params.get("category");
+      const q = params.get("q");
       if (cat) {
         setSelectedCategory(cat);
-        // Clear the URL so it doesn't stay there forever when clicking other things
+      }
+      if (q) {
+        setSearchQuery(q);
+      }
+      if (cat || q) {
+        // Clear query params so clean URL
         window.history.replaceState({}, '', window.location.pathname);
       }
     }
@@ -762,6 +768,7 @@ export default function CatalogPage() {
     <div className="flex flex-col min-h-screen bg-zinc-50 dark:bg-zinc-950 overflow-x-hidden">
       {/* Header Navigation */}
       <Navbar
+        searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
