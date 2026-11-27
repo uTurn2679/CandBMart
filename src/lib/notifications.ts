@@ -33,6 +33,7 @@ export async function sendOrderNotification(payload: NotificationPayload) {
             "SMTP_FROM_EMAIL",
             "RESEND_API_KEY",
             "NOTIFICATION_EMAIL_ENABLED",
+            "ADMIN_ALERT_EMAIL",
           ],
         },
       },
@@ -59,6 +60,7 @@ export async function sendOrderNotification(payload: NotificationPayload) {
     });
 
     const targetEmail = payload.customerEmail || orderRecord?.customerEmail || null;
+    const adminEmail = config["ADMIN_ALERT_EMAIL"] || config["SMTP_USER"] || "22cseahsanhabib@gmail.com";
 
     const smsEnabled = config["NOTIFICATION_SMS_ENABLED"] === "true";
     const emailEnabled = config["NOTIFICATION_EMAIL_ENABLED"] !== "false";
@@ -75,19 +77,240 @@ export async function sendOrderNotification(payload: NotificationPayload) {
       console.log(`[Auto-SMS Preview] To: ${payload.customerPhone} | Message: ${smsText}`);
     }
 
-    // 4. Dispatch Email with all order information
-    if (emailEnabled && targetEmail) {
-      await dispatchEmail(targetEmail, emailSubject, emailHtml, config).catch((e) =>
-        console.error("Email notification dispatch failed:", e)
-      );
-    } else {
+    // 4. Dispatch Email with official Cash Memo / Notification
+    if (emailEnabled) {
+      // A. Send to customer if email is provided
       if (targetEmail) {
-        console.log(`[Auto-Email Preview] Email to: ${targetEmail} | Subject: ${emailSubject}`);
+        await dispatchEmail(targetEmail, emailSubject, emailHtml, config).catch((e) =>
+          console.error("Customer email dispatch failed:", e)
+        );
+      } else {
+        console.log(`[Auto-Email Preview] No customer email provided for order #${payload.orderNumber}`);
+      }
+
+      // B. When order is placed (CONFIRMED), also send Cash Memo copy to store Admin
+      if (payload.status === "CONFIRMED" && adminEmail && adminEmail.toLowerCase() !== targetEmail?.toLowerCase()) {
+        const adminSubject = `[নতুন অর্ডার ক্যাশ মেমো] #${payload.orderNumber} - ${payload.customerName} (৳${payload.totalAmount.toLocaleString()})`;
+        await dispatchEmail(adminEmail, adminSubject, emailHtml, config).catch((e) =>
+          console.error("Admin cash memo copy email dispatch failed:", e)
+        );
       }
     }
   } catch (err) {
     console.error("Error in sendOrderNotification:", err);
   }
+}
+
+function generateCashMemoEmailHtml(order: any, payload: NotificationPayload, trackingUrl: string) {
+  const { orderNumber, customerName, customerPhone, totalAmount } = payload;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://grihokathon.com";
+  const dateFormatted = order?.createdAt
+    ? new Date(order.createdAt).toLocaleDateString("bn-BD", { year: "numeric", month: "long", day: "numeric" })
+    : new Date().toLocaleDateString("bn-BD", { year: "numeric", month: "long", day: "numeric" });
+
+  const itemsRows = (order?.items || [])
+    .map((item: any) => {
+      const unitPrice = Number(item.unitPrice || item.variant?.priceOverride || 0);
+      const qty = Number(item.quantity || 1);
+      const total = Number(item.totalPrice || unitPrice * qty);
+      return `
+        <tr style="border-bottom: 1px solid #e2e8f0;">
+          <td style="padding: 10px 8px; font-size: 13px; color: #0f172a; font-weight: 600;">
+            ${item.productName || item.product?.name || "পণ্য"}
+          </td>
+          <td style="padding: 10px 8px; font-size: 12px; color: #64748b; text-align: center;">
+            ${item.variantName || item.variant?.variantName || "Standard"}
+          </td>
+          <td style="padding: 10px 8px; font-size: 12px; color: #0f172a; font-weight: 700; text-align: center;">
+            ${qty}
+          </td>
+          <td style="padding: 10px 8px; font-size: 12px; color: #334155; text-align: right;">
+            ৳${unitPrice.toLocaleString()}
+          </td>
+          <td style="padding: 10px 8px; font-size: 13px; color: #0f172a; font-weight: 800; text-align: right;">
+            ৳${total.toLocaleString()}
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const subtotal = Number(order?.subtotalAmount) || (Number(totalAmount) - (Number(order?.deliveryCharge) || 0) + (Number(order?.discountAmount) || 0)) || Number(totalAmount);
+  const deliveryCharge = Number(order?.deliveryCharge || 0);
+  const discount = Number(order?.discountAmount || 0);
+  const grandTotal = Number(totalAmount || order?.totalAmount || 0);
+
+  return `
+    <!DOCTYPE html>
+    <html lang="bn">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>গৃহকথন: অফিসিয়াল ক্যাশ মেমো #${orderNumber}</title>
+    </head>
+    <body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
+      <div style="max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.06);">
+        
+        <!-- Memo Brand Header -->
+        <div style="padding: 24px 28px; background: #fafafa; border-bottom: 2px solid #f48721;">
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="vertical-align: top;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <img src="${appUrl}/logo.jpg" alt="Grihokathon" style="width: 52px; height: 52px; object-fit: contain; border-radius: 10px; border: 1px solid #e2e8f0; vertical-align: middle;" />
+                  <div style="display: inline-block; vertical-align: middle; margin-left: 10px;">
+                    <h1 style="margin: 0; font-size: 22px; font-weight: 900; color: #09090b; letter-spacing: -0.5px;">
+                      Grihokathon <span style="color: #f48721; font-size: 16px;">(গৃহকথন)</span>
+                    </h1>
+                    <p style="margin: 2px 0 0 0; font-size: 12px; font-weight: 700; color: #f48721;">ঘর সাজাতে আপনার সাথে</p>
+                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b;">হটলাইন: +880 1804-914606 | ঢাকা, বাংলাদেশ</p>
+                  </div>
+                </div>
+              </td>
+              <td style="text-align: right; vertical-align: top;">
+                <div style="display: inline-block; background: #fff7ed; color: #ea580c; font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 20px; border: 1px solid #fed7aa; text-transform: uppercase;">
+                  INVOICE / ক্যাশ মেমো
+                </div>
+                <div style="font-size: 14px; font-weight: 900; color: #0f172a; margin-top: 6px;">#${orderNumber}</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">তারিখ: ${dateFormatted}</div>
+                <div style="font-size: 11px; font-weight: 700; color: #16a34a; margin-top: 2px;">স্ট্যাটাস: অর্ডার নিশ্চিত হয়েছে</div>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="padding: 24px 28px;">
+
+          <!-- Customer & Payment Details (Bill To) -->
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td style="width: 55%; vertical-align: top; padding-right: 12px;">
+                  <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #94a3b8; display: block; margin-bottom: 4px;">ক্রেতার তথ্য (Bill To):</span>
+                  <div style="font-size: 14px; font-weight: 800; color: #0f172a;">${customerName}</div>
+                  <div style="font-size: 12px; color: #475569; font-weight: 600; margin-top: 2px;">📞 ${customerPhone}</div>
+                  <div style="font-size: 12px; color: #475569; margin-top: 3px; line-height: 1.4;">📍 ${order?.deliveryAddress || "ঠিকানা সংরক্ষিত"}</div>
+                </td>
+                <td style="width: 45%; vertical-align: top; text-align: right;">
+                  <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #94a3b8; display: block; margin-bottom: 4px;">পেমেন্ট ও ডেলিভারি:</span>
+                  <div style="font-size: 12px; font-weight: 700; color: #0f172a;">
+                    পদ্ধতি: ${order?.payment?.paymentMethod === "COD" ? "Cash on Delivery" : (order?.payment?.paymentMethod || "COD")}
+                  </div>
+                  <div style="font-size: 11px; font-weight: 600; color: #475569; margin-top: 2px;">
+                    জোন: ${order?.deliveryZone === "INSIDE_DHAKA" ? "ঢাকার ভিতরে" : "ঢাকার বাইরে"}
+                  </div>
+                  ${order?.payment?.transactionId ? `<div style="font-size: 11px; font-weight: 600; color: #475569; margin-top: 2px;">TrxID: ${order.payment.transactionId}</div>` : ""}
+                  <div style="font-size: 11px; font-weight: 700; color: #d97706; margin-top: 2px;">পেমেন্ট স্ট্যাটাস: ${order?.paymentStatus || "PENDING"}</div>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Items Table -->
+          <div style="margin-bottom: 24px;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <thead>
+                <tr style="border-bottom: 2px solid #cbd5e1; background: #f8fafc;">
+                  <th style="padding: 10px 8px; text-align: left; font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase;">বিবরণ (Item)</th>
+                  <th style="padding: 10px 8px; text-align: center; font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase;">ভ্যারিয়েন্ট</th>
+                  <th style="padding: 10px 8px; text-align: center; font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase;">পরিমাণ</th>
+                  <th style="padding: 10px 8px; text-align: right; font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase;">একক মূল্য</th>
+                  <th style="padding: 10px 8px; text-align: right; font-size: 11px; font-weight: 800; color: #475569; text-transform: uppercase;">মোট টাকা</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemsRows}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Bill Summary Calculation -->
+          <div style="border-top: 2px solid #e2e8f0; padding-top: 14px; margin-bottom: 24px;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td style="width: 50%; vertical-align: top; padding-right: 14px;">
+                  <div style="font-size: 11px; color: #64748b; line-height: 1.6; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px dashed #cbd5e1;">
+                    <strong style="color: #0f172a;">শর্তাবলী ও নোটিশ:</strong><br>
+                    পণ্য গ্রহণের সময় ডেলিভারি রাইডারের সামনে চেক করে বুঝে নিন। কোনো সমস্যা পরিলক্ষিত হলে সাথে সাথে আমাদের হটলাইনে (+880 1804-914606) জানান।
+                  </div>
+                </td>
+                <td style="width: 50%; vertical-align: top;">
+                  <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
+                    <tr>
+                      <td style="padding: 4px 0; color: #64748b; font-weight: 600;">সাবটোটাল:</td>
+                      <td style="padding: 4px 0; text-align: right; font-weight: 700; color: #0f172a;">৳${subtotal.toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 4px 0; color: #64748b; font-weight: 600;">ডেলিভারি চার্জ:</td>
+                      <td style="padding: 4px 0; text-align: right; font-weight: 700; color: #0f172a;">${deliveryCharge === 0 ? "ফ্রি (৳০)" : `৳${deliveryCharge.toLocaleString()}`}</td>
+                    </tr>
+                    ${
+                      discount > 0
+                        ? `
+                    <tr>
+                      <td style="padding: 4px 0; color: #16a34a; font-weight: 600;">কুপন ডিসকাউন্ট:</td>
+                      <td style="padding: 4px 0; text-align: right; font-weight: 700; color: #16a34a;">-৳${discount.toLocaleString()}</td>
+                    </tr>
+                    `
+                        : ""
+                    }
+                    <tr style="border-top: 2px solid #e2e8f0;">
+                      <td style="padding: 10px 0 2px 0; font-size: 14px; font-weight: 900; color: #0f172a;">সর্বমোট প্রদেয়:</td>
+                      <td style="padding: 10px 0 2px 0; font-size: 18px; font-weight: 900; color: #f48721; text-align: right;">৳${grandTotal.toLocaleString()}</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Authority Signature and Verification -->
+          <div style="border-top: 1px solid #f1f5f9; padding-top: 18px; margin-bottom: 24px;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td style="vertical-align: middle; font-size: 11px; color: #94a3b8;">
+                  <div>✓ কম্পিউটার জেনারেটেড ডিজিটাল ইনভয়েস/ক্যাশ মেমো।</div>
+                  <div style="font-weight: 700; color: #64748b; margin-top: 2px;">গৃহকথন বেছে নেওয়ার জন্য আপনাকে ধন্যবাদ!</div>
+                </td>
+                <td style="text-align: right; vertical-align: middle;">
+                  <div style="display: inline-block; text-align: center;">
+                    <div style="border-bottom: 1px solid #94a3b8; width: 140px; margin-bottom: 4px;"></div>
+                    <span style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase;">কর্তৃপক্ষের স্বাক্ষর</span>
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Action Buttons (View Memo Online / PDF & Live Tracking) -->
+          <div style="text-align: center; padding-top: 10px; border-top: 1px dashed #e2e8f0;">
+            <table style="margin: 0 auto; border-collapse: collapse;">
+              <tr>
+                <td style="padding: 6px;">
+                  <a href="${trackingUrl}" style="display: inline-block; background: #f48721; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 800; padding: 12px 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(244, 135, 33, 0.25);">
+                    📄 ক্যাশ মেমো দেখুন ও PDF ডাউনলোড করুন ➔
+                  </a>
+                </td>
+                <td style="padding: 6px;">
+                  <a href="${trackingUrl}" style="display: inline-block; background: #0f172a; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 800; padding: 12px 24px; border-radius: 12px;">
+                    🚚 লাইভ কুরিয়ার ট্র্যাকিং
+                  </a>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+        </div>
+
+        <!-- Memo Email Footer -->
+        <div style="background: #f8fafc; border-top: 1px solid #f1f5f9; padding: 14px 20px; text-align: center; font-size: 11px; color: #64748b;">
+          গৃহকথন (Grihokathon) • ঘর সাজাতে আপনার সাথে • ঢাকা, বাংলাদেশ
+        </div>
+
+      </div>
+    </body>
+    </html>
+  `;
 }
 
 function generateTemplates(payload: NotificationPayload, order: any | null) {
@@ -104,13 +327,14 @@ function generateTemplates(payload: NotificationPayload, order: any | null) {
 
   switch (status) {
     case "CONFIRMED":
-      statusTitle = "অর্ডার নিশ্চিত হয়েছে";
-      statusBadgeColor = "#16a34a";
-      statusBadgeBg = "#f0fdf4";
-      statusNote = "আপনার অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে। পণ্যটি প্যাকিং সম্পন্ন করে দ্রুত কুরিয়ারে পাঠানো হবে।";
-      smsText = `প্রিয় ${customerName}, গৃহকথনে আপনার অর্ডার #${orderNumber} নিশ্চিত হয়েছে। মোট মূল্য: ৳${totalAmount.toLocaleString()}। ট্র্যাকিং: ${trackingUrl}`;
-      emailSubject = `গৃহকথন: অর্ডার #${orderNumber} নিশ্চিত হয়েছে`;
-      break;
+      // For CONFIRMED, return the dedicated Cash Memo template
+      smsText = `প্রিয় ${customerName}, গৃহকথনে আপনার অর্ডার #${orderNumber} নিশ্চিত হয়েছে। মোট মূল্য: ৳${totalAmount.toLocaleString()}। ক্যাশ মেমো ও ট্র্যাকিং: ${trackingUrl}`;
+      emailSubject = `গৃহকথন: অফিসিয়াল ক্যাশ মেমো ও চালান (#${orderNumber})`;
+      return {
+        smsText,
+        emailSubject,
+        emailHtml: generateCashMemoEmailHtml(order, payload, trackingUrl),
+      };
 
     case "PROCESSING":
       statusTitle = "প্যাকিং সম্পন্ন";
@@ -164,7 +388,7 @@ function generateTemplates(payload: NotificationPayload, order: any | null) {
       emailSubject = `গৃহকথন: অর্ডার #${orderNumber} আপডেট`;
   }
 
-  // Generate minimalist items list
+  // Generate minimalist items list for lifecycle updates
   const itemsHtml = (order?.items || [])
     .map((item: any) => {
       const price = Number(item.totalPrice ?? (item.unitPrice ? item.unitPrice * item.quantity : 0)) || 0;
@@ -354,7 +578,7 @@ async function dispatchSms(phoneNumber: string, message: string, config: Record<
 // Dual Email Dispatcher: Resend REST API or Nodemailer SMTP
 async function dispatchEmail(to: string, subject: string, html: string, config: Record<string, string>) {
   const resendApiKey = config["RESEND_API_KEY"] || process.env.RESEND_API_KEY || "";
-  const fromEmail = config["SMTP_FROM_EMAIL"] || process.env.SMTP_FROM_EMAIL || "Grihokathon <onboarding@resend.dev>";
+  const fromEmail = config["SMTP_FROM_EMAIL"] || process.env.SMTP_FROM_EMAIL || "Grihokathon <22cseahsanhabib@gmail.com>";
 
   // 1. If Resend API Key is provided, use Resend directly
   if (resendApiKey) {

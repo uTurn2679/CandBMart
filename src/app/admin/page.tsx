@@ -31,7 +31,8 @@ import {
   Star,
   MessageSquare,
   FileText,
-  Printer
+  Printer,
+  Mail
 } from "lucide-react";
 
 export default function AdminDashboard() {
@@ -55,6 +56,7 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<any | null>(null);
+  const [sendingMemoEmail, setSendingMemoEmail] = useState(false);
   const [orderLoading, setOrderLoading] = useState(false);
   const [statusUpdateLoading, setStatusUpdateLoading] = useState(false);
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
@@ -442,6 +444,37 @@ export default function AdminDashboard() {
       alert("Error occurred while sending to Pathao");
     } finally {
       setSendingToPathao(false);
+    }
+  };
+
+  const handleSendMemoEmail = async (order: any) => {
+    if (!order) return;
+    const defaultEmail = order.customerEmail || "";
+    const promptMsg = defaultEmail
+      ? `কাস্টমার (${order.customerName}) এর ইমেইল নিশ্চিত করুন:`
+      : `কাস্টমার (${order.customerName}) এর কোনো ইমেইল সংরক্ষিত নেই। প্রাপকের ইমেইল লিখুন:`;
+    const email = window.prompt(promptMsg, defaultEmail);
+    if (!email || !email.trim()) return;
+
+    try {
+      setSendingMemoEmail(true);
+      const res = await fetch(`/api/orders/${order.id}/send-memo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        alert(data.message || "ক্যাশ মেমো সফলভাবে ইমেইল করা হয়েছে!");
+        loadOrders();
+      } else {
+        alert(data.error || "ইমেইল পাঠাতে ব্যর্থ হয়েছে।");
+      }
+    } catch (err) {
+      console.error("Memo email sending error:", err);
+      alert("ইমেইল পাঠাতে ত্রুটি হয়েছে।");
+    } finally {
+      setSendingMemoEmail(false);
     }
   };
 
@@ -1225,14 +1258,26 @@ export default function AdminDashboard() {
                     </div>
 
                     {/* Invoice Memo Action */}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedInvoiceOrder(selectedOrder)}
-                      className="w-full mt-2 flex items-center justify-center gap-2 bg-brand-orange hover:bg-brand-orange/90 active:scale-[0.99] text-white py-2.5 px-3 rounded-xl text-xs font-bold transition shadow-md shadow-brand-orange/20 cursor-pointer"
-                    >
-                      <Printer size={14} />
-                      <span>ক্যাশ মেমো (প্রিন্ট ও PDF ডাউনলোড)</span>
-                    </button>
+                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedInvoiceOrder(selectedOrder)}
+                        className="flex items-center justify-center gap-2 bg-brand-orange hover:bg-brand-orange/90 active:scale-[0.99] text-white py-2.5 px-3 rounded-xl text-xs font-bold transition shadow-md shadow-brand-orange/20 cursor-pointer"
+                      >
+                        <Printer size={14} />
+                        <span>প্রিন্ট ও PDF মেমো</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSendMemoEmail(selectedOrder)}
+                        disabled={sendingMemoEmail}
+                        className="flex items-center justify-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-800 dark:text-zinc-200 py-2.5 px-3 rounded-xl text-xs font-bold transition border border-zinc-200 dark:border-zinc-700 cursor-pointer disabled:opacity-50"
+                        title="কাস্টমার বা অন্য যেকোনো ইমেইলে অফিশিয়াল ক্যাশ মেমো পাঠান"
+                      >
+                        <Mail size={14} className="text-brand-orange" />
+                        <span>{sendingMemoEmail ? "পাঠানো হচ্ছে..." : "ইমেইলে মেমো পাঠান"}</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Live Courier Fraud & Delivery Record Widget */}

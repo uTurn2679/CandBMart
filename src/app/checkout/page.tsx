@@ -291,7 +291,9 @@ export default function CheckoutPage() {
                         <Mail size={13} className="text-brand-orange" />
                         <span>Email Address (ইমেইল অ্যাড্রেস)</span>
                       </span>
-                      <span className="text-[10px] text-zinc-400 font-normal">অর্ডার তথ্য ও ইনভয়েস পেতে</span>
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800">
+                        ক্যাশ মেমো ইমেইলে পেতে
+                      </span>
                     </label>
                     <input
                       type="email"
@@ -300,7 +302,7 @@ export default function CheckoutPage() {
                       onChange={(e) => setCustomerEmail(e.target.value)}
                       className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs font-semibold outline-none focus:border-brand-orange transition"
                     />
-                    <p className="text-[10px] text-zinc-400 mt-1">অর্ডার নিশ্চিতকরণ, মেমো/চালান ও কুরিয়ার ট্র্যাকিংয়ের যাবতীয় তথ্য এই ইমেইলে স্বয়ংক্রিয়ভাবে চলে যাবে।</p>
+                    <p className="text-[10px] text-zinc-400 mt-1">অর্ডার সম্পন্ন হওয়ার সাথে সাথে অফিশিয়াল ক্যাশ মেমো / ইনভয়েসের যাবতীয় তথ্য এই ইমেইলে স্বয়ংক্রিয়ভাবে চলে যাবে।</p>
                   </div>
 
                   <div className="bg-zinc-50/50 dark:bg-zinc-900/50 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-800/50 space-y-4">
