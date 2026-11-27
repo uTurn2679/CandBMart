@@ -5,7 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
-import { Check, Clock, Truck, ShieldAlert, ArrowLeft, ClipboardList, Wallet } from "lucide-react";
+import { Check, Clock, Truck, ShieldAlert, ArrowLeft, ClipboardList, Wallet, FileText, Printer } from "lucide-react";
+import InvoiceModal from "@/components/InvoiceModal";
 
 export default function OrderTrackingPage() {
   const params = useParams();
@@ -14,6 +15,7 @@ export default function OrderTrackingPage() {
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showInvoice, setShowInvoice] = useState(false);
 
   const fetchOrder = async () => {
     try {
@@ -124,7 +126,14 @@ export default function OrderTrackingPage() {
             <p className="text-xs text-zinc-400 mt-0.5">Placed on {new Date(order.createdAt).toLocaleString()}</p>
           </div>
           
-          <div className="flex flex-wrap gap-2 md:text-right shrink-0">
+          <div className="flex flex-wrap items-center gap-2 md:text-right shrink-0">
+            <button
+              onClick={() => setShowInvoice(true)}
+              className="flex items-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-bold px-3.5 py-1.5 rounded-full transition shadow-xs"
+            >
+              <FileText size={14} className="text-brand-orange" />
+              <span>ক্যাশ মেমো / ইনভয়েস</span>
+            </button>
             <span className={`px-3 py-1.5 rounded-full text-xs font-black tracking-wide ${
               order.orderStatus === "DELIVERED"
                 ? "bg-emerald-500/10 text-emerald-605 dark:text-emerald-405 border border-emerald-500/20"
@@ -348,6 +357,10 @@ export default function OrderTrackingPage() {
         </div>
 
       </div>
+
+      {showInvoice && (
+        <InvoiceModal order={order} onClose={() => setShowInvoice(false)} />
+      )}
     </div>
   );
 }
