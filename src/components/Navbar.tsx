@@ -191,7 +191,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="relative w-full">
               <input
                 type="text"
-                placeholder="search your product..."
+                placeholder="Search any product..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -429,7 +429,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <input
               type="text"
-              placeholder="search your product..."
+              placeholder="Search any product..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
