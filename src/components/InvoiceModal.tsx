@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useRef } from "react";
-import { Printer, Download, Package, Truck, MapPin, Phone, Calendar, CheckCircle2 } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Printer, Download, Package, MapPin, Phone, CheckCircle2, Loader2, X } from "lucide-react";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
 
 interface InvoiceModalProps {
   order: any;
@@ -10,48 +12,137 @@ interface InvoiceModalProps {
 
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) => {
   const invoiceRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const handlePrint = () => {
     window.print();
   };
 
+  const handleDownloadPdf = async () => {
+    if (!invoiceRef.current) return;
+    try {
+      setDownloading(true);
+
+      // Render high-resolution canvas from DOM element
+      const canvas = await html2canvas(invoiceRef.current, {
+        scale: 2, // 2x resolution for ultra-sharp text and graphics
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: "#ffffff",
+        logging: false,
+      });
+
+      const imgData = canvas.toDataURL("image/jpeg", 0.98);
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+
+      const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
+      const pdfHeight = pdf.internal.pageSize.getHeight(); // 297mm
+      const imgHeight = (canvas.height * pdfWidth) / canvas.width;
+
+      if (imgHeight <= pdfHeight) {
+        // Fits comfortably within one A4 sheet
+        pdf.addImage(imgData, "JPEG", 0, 0, pdfWidth, imgHeight);
+      } else {
+        // Multi-page handling if invoice has numerous items
+        let heightLeft = imgHeight;
+        let position = 0;
+
+        pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
+        heightLeft -= pdfHeight;
+
+        while (heightLeft > 0) {
+          position = heightLeft - imgHeight;
+          pdf.addPage();
+          pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
+          heightLeft -= pdfHeight;
+        }
+      }
+
+      const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
+      pdf.save(`Cash-Memo-${safeOrderNum}.pdf`);
+    } catch (error) {
+      console.error("PDF generation error:", error);
+      alert("PDF তৈরি করতে সমস্যা হয়েছে। দয়া করে 'প্রিন্ট' অপশন থেকে Save as PDF নির্বাচন করুন।");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   if (!order) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-white text-zinc-900 rounded-3xl shadow-2xl max-w-3xl w-full my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:static print:inset-auto">
+      <div className="bg-white text-zinc-900 rounded-3xl shadow-2xl max-w-3xl w-full my-auto overflow-hidden animate-in fade-in zoom-in-95 duration-200 print:shadow-none print:rounded-none print:w-full print:max-w-none print:my-0">
         
         {/* Header Actions (hidden in print) */}
-        <div className="flex items-center justify-between px-6 py-4 bg-zinc-900 text-white print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-zinc-900 text-white print:hidden no-print">
           <div className="flex items-center gap-2 font-bold text-sm">
             <Package size={18} className="text-brand-orange" />
             <span>অফিসিয়াল ইনভয়েস / ক্যাশ মেমো</span>
           </div>
-          <div className="flex items-center gap-2">
+          
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Print Button */}
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 bg-brand-orange hover:bg-brand-orange/90 text-white text-xs font-bold px-4 py-2 rounded-xl shadow transition"
+              type="button"
+              className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer border border-zinc-700"
+              title="প্রিন্ট প্রিভিউ ওপেন করুন"
             >
-              <Printer size={14} />
-              <span>প্রিন্ট / PDF ডাউনলোড</span>
+              <Printer size={14} className="text-zinc-300" />
+              <span>প্রিন্ট করুন</span>
             </button>
+
+            {/* Direct PDF Download Button */}
+            <button
+              onClick={handleDownloadPdf}
+              disabled={downloading}
+              type="button"
+              className="flex items-center gap-1.5 bg-brand-orange hover:bg-brand-orange/90 active:scale-95 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-md shadow-brand-orange/20 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              title="ক্যাশ মেমো সরাসরি PDF ফাইল হিসেবে ডাউনলোড করুন"
+            >
+              {downloading ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  <span>PDF তৈরি হচ্ছে...</span>
+                </>
+              ) : (
+                <>
+                  <Download size={14} />
+                  <span>PDF ডাউনলোড</span>
+                </>
+              )}
+            </button>
+
+            {/* Close Button */}
             <button
               onClick={onClose}
-              className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-xs font-bold rounded-xl transition"
+              type="button"
+              className="p-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white rounded-xl transition cursor-pointer"
+              title="বন্ধ করুন"
             >
-              বন্ধ করুন
+              <X size={16} />
             </button>
           </div>
         </div>
 
-        {/* Printable Invoice Body */}
-        <div ref={invoiceRef} className="p-8 sm:p-12 print:p-6 bg-white space-y-8 text-zinc-900 printable-area">
+        {/* Printable & Downloadable Invoice Body */}
+        <div ref={invoiceRef} className="p-8 sm:p-12 print:p-6 bg-white space-y-8 text-zinc-900 printable-area invoice-print-root">
           
           {/* Brand & Invoice Header */}
           <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b border-zinc-200 pb-6">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.jpg" alt="Grihokathon" className="w-14 h-14 object-contain rounded-xl border border-zinc-200" />
+              <img
+                src="/logo.jpg"
+                alt="Grihokathon"
+                crossOrigin="anonymous"
+                className="w-14 h-14 object-contain rounded-xl border border-zinc-200"
+              />
               <div>
                 <h1 className="text-2xl font-black tracking-tight text-zinc-900">Grihokathon</h1>
                 <p className="text-xs font-bold text-brand-orange">ঘর সাজাতে আপনার সাথে</p>
@@ -121,8 +212,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
                     <td className="py-3 px-2 font-bold text-zinc-900">{item.productName}</td>
                     <td className="py-3 px-2 text-zinc-500">{item.variantName || "Standard"}</td>
                     <td className="py-3 px-2 text-center font-bold text-zinc-800">{item.quantity}</td>
-                    <td className="py-3 px-2 text-right text-zinc-700">{item.unitPrice.toLocaleString()} TK</td>
-                    <td className="py-3 px-2 text-right font-black text-zinc-900">{item.totalPrice.toLocaleString()} TK</td>
+                    <td className="py-3 px-2 text-right text-zinc-700">{(item.unitPrice || 0).toLocaleString()} TK</td>
+                    <td className="py-3 px-2 text-right font-black text-zinc-900">{(item.totalPrice || 0).toLocaleString()} TK</td>
                   </tr>
                 ))}
               </tbody>
@@ -139,7 +230,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
             <div className="w-full sm:w-64 space-y-2 text-xs font-bold">
               <div className="flex justify-between text-zinc-600">
                 <span>সাবটোটাল:</span>
-                <span>{order.subtotalAmount?.toLocaleString()} TK</span>
+                <span>{(order.subtotalAmount || 0).toLocaleString()} TK</span>
               </div>
               <div className="flex justify-between text-zinc-600">
                 <span>ডেলিভারি চার্জ:</span>
@@ -153,7 +244,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
               )}
               <div className="flex justify-between text-base font-black text-zinc-900 pt-2 border-t border-zinc-200">
                 <span>সর্বমোট প্রদেয়:</span>
-                <span className="text-brand-orange">{order.totalAmount?.toLocaleString()} TK</span>
+                <span className="text-brand-orange">{(order.totalAmount || 0).toLocaleString()} TK</span>
               </div>
             </div>
           </div>
@@ -176,17 +267,23 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
 
       <style jsx global>{`
         @media print {
-          body * {
-            visibility: hidden;
+          body {
+            visibility: hidden !important;
+            background: #ffffff !important;
           }
-          .printable-area, .printable-area * {
-            visibility: visible;
+          .invoice-print-root, .invoice-print-root * {
+            visibility: visible !important;
           }
-          .printable-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
+          .invoice-print-root {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 20px !important;
+          }
+          .no-print {
+            display: none !important;
           }
         }
       `}</style>

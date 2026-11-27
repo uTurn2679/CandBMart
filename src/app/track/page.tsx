@@ -288,10 +288,10 @@ export default function TrackOrderPage() {
                     {/* Invoice Download Button */}
                     <button
                       onClick={() => setSelectedInvoiceOrder(ord)}
-                      className="flex items-center gap-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-300 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 px-4 py-2.5 rounded-xl transition"
+                      className="flex items-center gap-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-300 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 px-4 py-2.5 rounded-xl transition cursor-pointer"
                     >
                       <FileText size={14} className="text-brand-orange" />
-                      <span>ইনভয়েস ডাউনলোড / প্রিন্ট</span>
+                      <span>মেমো প্রিন্ট ও PDF ডাউনলোড</span>
                     </button>
 
                     {/* Live Tracker Page Button */}

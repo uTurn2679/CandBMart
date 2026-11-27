@@ -129,10 +129,10 @@ export default function OrderTrackingPage() {
           <div className="flex flex-wrap items-center gap-2 md:text-right shrink-0">
             <button
               onClick={() => setShowInvoice(true)}
-              className="flex items-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-bold px-3.5 py-1.5 rounded-full transition shadow-xs"
+              className="flex items-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-bold px-3.5 py-1.5 rounded-full transition shadow-xs cursor-pointer"
             >
               <FileText size={14} className="text-brand-orange" />
-              <span>ক্যাশ মেমো / ইনভয়েস</span>
+              <span>ক্যাশ মেমো (প্রিন্ট ও PDF)</span>
             </button>
             <span className={`px-3 py-1.5 rounded-full text-xs font-black tracking-wide ${
               order.orderStatus === "DELIVERED"

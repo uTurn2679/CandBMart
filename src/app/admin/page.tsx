@@ -6,6 +6,7 @@ import AdminTopBar from "@/components/admin/AdminTopBar";
 import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 import CustomersManagement from "@/components/admin/CustomersManagement";
 import CourierCheckWidget from "@/components/admin/CourierCheckWidget";
+import InvoiceModal from "@/components/InvoiceModal";
 import { useAuth } from "@/context/AuthContext";
 import {
   ListOrdered,
@@ -28,7 +29,9 @@ import {
   TrendingUp,
   Users,
   Star,
-  MessageSquare
+  MessageSquare,
+  FileText,
+  Printer
 } from "lucide-react";
 
 export default function AdminDashboard() {
@@ -51,6 +54,7 @@ export default function AdminDashboard() {
   // Orders Tab states
   const [orders, setOrders] = useState<any[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<any | null>(null);
   const [orderLoading, setOrderLoading] = useState(false);
   const [statusUpdateLoading, setStatusUpdateLoading] = useState(false);
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
@@ -1146,6 +1150,15 @@ export default function AdminDashboard() {
                           </td>
                           <td className="py-3 text-right space-x-1 whitespace-nowrap">
                             <button
+                              type="button"
+                              onClick={() => setSelectedInvoiceOrder(o)}
+                              className="inline-flex items-center gap-1 bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/30 dark:hover:bg-orange-900/40 text-brand-orange p-1.5 px-2.5 rounded-lg text-[10px] font-bold border border-orange-200/60 dark:border-orange-800/50 transition cursor-pointer"
+                              title="ক্যাশ মেমো প্রিন্ট ও PDF ডাউনলোড"
+                            >
+                              <Printer size={12} />
+                              <span>মেমো</span>
+                            </button>
+                            <button
                               onClick={() => {
                                 setSelectedOrder(o);
                                 setStatusNotes("");
@@ -1210,6 +1223,16 @@ export default function AdminDashboard() {
                         </div>
                       )}
                     </div>
+
+                    {/* Invoice Memo Action */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedInvoiceOrder(selectedOrder)}
+                      className="w-full mt-2 flex items-center justify-center gap-2 bg-brand-orange hover:bg-brand-orange/90 active:scale-[0.99] text-white py-2.5 px-3 rounded-xl text-xs font-bold transition shadow-md shadow-brand-orange/20 cursor-pointer"
+                    >
+                      <Printer size={14} />
+                      <span>ক্যাশ মেমো (প্রিন্ট ও PDF ডাউনলোড)</span>
+                    </button>
                   </div>
 
                   {/* Live Courier Fraud & Delivery Record Widget */}
@@ -2942,6 +2965,14 @@ export default function AdminDashboard() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* Invoice Modal for Admin */}
+        {selectedInvoiceOrder && (
+          <InvoiceModal
+            order={selectedInvoiceOrder}
+            onClose={() => setSelectedInvoiceOrder(null)}
+          />
         )}
 
       </div>
