@@ -4,8 +4,9 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { useCompare } from "@/context/CompareContext";
-import { ShoppingCart, Check, Tag, ChevronLeft, ChevronRight, ArrowLeft, Scale } from "lucide-react";
+import { ShoppingCart, Check, Tag, ChevronLeft, ChevronRight, ArrowLeft, Scale, Star, MessageSquare } from "lucide-react";
 import ProductCard, { ProductType } from "@/components/ProductCard";
+import ReviewSection from "@/components/ReviewSection";
 
 export default function ProductDetailClient({ 
   product,
@@ -166,6 +167,25 @@ export default function ProductDetailClient({
             <h1 className="text-2xl md:text-3xl lg:text-4xl font-black text-zinc-900 dark:text-white leading-tight mb-2">
               {product.name}
             </h1>
+
+            {/* Rating Stars & Jump to Reviews Link */}
+            <div className="flex items-center gap-2 mb-2">
+              <div className="flex gap-0.5">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <Star key={s} size={14} className="text-amber-400 fill-amber-400" />
+                ))}
+              </div>
+              <span className="text-xs font-black text-zinc-700 dark:text-zinc-300">5.0</span>
+              <span className="text-zinc-300 dark:text-zinc-700">|</span>
+              <a
+                href="#reviews"
+                className="text-xs font-bold text-brand-orange hover:underline flex items-center gap-1"
+              >
+                <MessageSquare size={12} />
+                <span>গ্রাহক রিভিউ ও ছবি দেখুন</span>
+              </a>
+            </div>
+
             {product.sku && (
               <p className="text-xs text-zinc-400 font-semibold mb-4">SKU: {product.sku}</p>
             )}
@@ -278,9 +298,14 @@ export default function ProductDetailClient({
         </div>
       </div>
 
+      {/* Reviews Section */}
+      <div id="reviews" className="px-6 md:px-10 pb-8">
+        <ReviewSection productId={product.id} productName={product.name} />
+      </div>
+
       {/* Related Products Section */}
       {relatedProducts.length > 0 && (
-        <div className="mt-20 border-t border-zinc-200 dark:border-zinc-800 pt-10">
+        <div className="mt-10 border-t border-zinc-200 dark:border-zinc-800 p-6 md:p-10">
           <h2 className="text-xl md:text-2xl font-black text-zinc-900 dark:text-white mb-6 flex items-center gap-2">
             <Tag className="text-brand-orange" /> একই ক্যাটাগরির অন্যান্য প্রোডাক্ট
           </h2>

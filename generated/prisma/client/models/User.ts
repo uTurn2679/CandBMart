@@ -29,6 +29,7 @@ export type UserMinAggregateOutputType = {
   name: string | null
   email: string | null
   phone_number: string | null
+  address: string | null
   passwordHash: string | null
   isPhoneVerified: boolean | null
   isEmailVerified: boolean | null
@@ -42,6 +43,7 @@ export type UserMaxAggregateOutputType = {
   name: string | null
   email: string | null
   phone_number: string | null
+  address: string | null
   passwordHash: string | null
   isPhoneVerified: boolean | null
   isEmailVerified: boolean | null
@@ -55,6 +57,7 @@ export type UserCountAggregateOutputType = {
   name: number
   email: number
   phone_number: number
+  address: number
   passwordHash: number
   isPhoneVerified: number
   isEmailVerified: number
@@ -70,6 +73,7 @@ export type UserMinAggregateInputType = {
   name?: true
   email?: true
   phone_number?: true
+  address?: true
   passwordHash?: true
   isPhoneVerified?: true
   isEmailVerified?: true
@@ -83,6 +87,7 @@ export type UserMaxAggregateInputType = {
   name?: true
   email?: true
   phone_number?: true
+  address?: true
   passwordHash?: true
   isPhoneVerified?: true
   isEmailVerified?: true
@@ -96,6 +101,7 @@ export type UserCountAggregateInputType = {
   name?: true
   email?: true
   phone_number?: true
+  address?: true
   passwordHash?: true
   isPhoneVerified?: true
   isEmailVerified?: true
@@ -182,6 +188,7 @@ export type UserGroupByOutputType = {
   name: string | null
   email: string | null
   phone_number: string | null
+  address: string | null
   passwordHash: string | null
   isPhoneVerified: boolean
   isEmailVerified: boolean
@@ -216,6 +223,7 @@ export type UserWhereInput = {
   name?: Prisma.StringNullableFilter<"User"> | string | null
   email?: Prisma.StringNullableFilter<"User"> | string | null
   phone_number?: Prisma.StringNullableFilter<"User"> | string | null
+  address?: Prisma.StringNullableFilter<"User"> | string | null
   passwordHash?: Prisma.StringNullableFilter<"User"> | string | null
   isPhoneVerified?: Prisma.BoolFilter<"User"> | boolean
   isEmailVerified?: Prisma.BoolFilter<"User"> | boolean
@@ -231,6 +239,7 @@ export type UserOrderByWithRelationInput = {
   name?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   phone_number?: Prisma.SortOrderInput | Prisma.SortOrder
+  address?: Prisma.SortOrderInput | Prisma.SortOrder
   passwordHash?: Prisma.SortOrderInput | Prisma.SortOrder
   isPhoneVerified?: Prisma.SortOrder
   isEmailVerified?: Prisma.SortOrder
@@ -249,6 +258,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.UserWhereInput[]
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   name?: Prisma.StringNullableFilter<"User"> | string | null
+  address?: Prisma.StringNullableFilter<"User"> | string | null
   passwordHash?: Prisma.StringNullableFilter<"User"> | string | null
   isPhoneVerified?: Prisma.BoolFilter<"User"> | boolean
   isEmailVerified?: Prisma.BoolFilter<"User"> | boolean
@@ -264,6 +274,7 @@ export type UserOrderByWithAggregationInput = {
   name?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   phone_number?: Prisma.SortOrderInput | Prisma.SortOrder
+  address?: Prisma.SortOrderInput | Prisma.SortOrder
   passwordHash?: Prisma.SortOrderInput | Prisma.SortOrder
   isPhoneVerified?: Prisma.SortOrder
   isEmailVerified?: Prisma.SortOrder
@@ -283,6 +294,7 @@ export type UserScalarWhereWithAggregatesInput = {
   name?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   email?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   phone_number?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  address?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   passwordHash?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   isPhoneVerified?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   isEmailVerified?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
@@ -296,6 +308,7 @@ export type UserCreateInput = {
   name?: string | null
   email?: string | null
   phone_number?: string | null
+  address?: string | null
   passwordHash?: string | null
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -311,6 +324,7 @@ export type UserUncheckedCreateInput = {
   name?: string | null
   email?: string | null
   phone_number?: string | null
+  address?: string | null
   passwordHash?: string | null
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -326,6 +340,7 @@ export type UserUpdateInput = {
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -341,6 +356,7 @@ export type UserUncheckedUpdateInput = {
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -356,6 +372,7 @@ export type UserCreateManyInput = {
   name?: string | null
   email?: string | null
   phone_number?: string | null
+  address?: string | null
   passwordHash?: string | null
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -369,6 +386,7 @@ export type UserUpdateManyMutationInput = {
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -382,6 +400,7 @@ export type UserUncheckedUpdateManyInput = {
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -395,6 +414,7 @@ export type UserCountOrderByAggregateInput = {
   name?: Prisma.SortOrder
   email?: Prisma.SortOrder
   phone_number?: Prisma.SortOrder
+  address?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   isPhoneVerified?: Prisma.SortOrder
   isEmailVerified?: Prisma.SortOrder
@@ -408,6 +428,7 @@ export type UserMaxOrderByAggregateInput = {
   name?: Prisma.SortOrder
   email?: Prisma.SortOrder
   phone_number?: Prisma.SortOrder
+  address?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   isPhoneVerified?: Prisma.SortOrder
   isEmailVerified?: Prisma.SortOrder
@@ -421,6 +442,7 @@ export type UserMinOrderByAggregateInput = {
   name?: Prisma.SortOrder
   email?: Prisma.SortOrder
   phone_number?: Prisma.SortOrder
+  address?: Prisma.SortOrder
   passwordHash?: Prisma.SortOrder
   isPhoneVerified?: Prisma.SortOrder
   isEmailVerified?: Prisma.SortOrder
@@ -487,6 +509,7 @@ export type UserCreateWithoutOrdersInput = {
   name?: string | null
   email?: string | null
   phone_number?: string | null
+  address?: string | null
   passwordHash?: string | null
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -501,6 +524,7 @@ export type UserUncheckedCreateWithoutOrdersInput = {
   name?: string | null
   email?: string | null
   phone_number?: string | null
+  address?: string | null
   passwordHash?: string | null
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -531,6 +555,7 @@ export type UserUpdateWithoutOrdersInput = {
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -545,6 +570,7 @@ export type UserUncheckedUpdateWithoutOrdersInput = {
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -559,6 +585,7 @@ export type UserCreateWithoutPaymentsVerifiedInput = {
   name?: string | null
   email?: string | null
   phone_number?: string | null
+  address?: string | null
   passwordHash?: string | null
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -573,6 +600,7 @@ export type UserUncheckedCreateWithoutPaymentsVerifiedInput = {
   name?: string | null
   email?: string | null
   phone_number?: string | null
+  address?: string | null
   passwordHash?: string | null
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -603,6 +631,7 @@ export type UserUpdateWithoutPaymentsVerifiedInput = {
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -617,6 +646,7 @@ export type UserUncheckedUpdateWithoutPaymentsVerifiedInput = {
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -671,6 +701,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   name?: boolean
   email?: boolean
   phone_number?: boolean
+  address?: boolean
   passwordHash?: boolean
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -687,6 +718,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   name?: boolean
   email?: boolean
   phone_number?: boolean
+  address?: boolean
   passwordHash?: boolean
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -700,6 +732,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   name?: boolean
   email?: boolean
   phone_number?: boolean
+  address?: boolean
   passwordHash?: boolean
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -713,6 +746,7 @@ export type UserSelectScalar = {
   name?: boolean
   email?: boolean
   phone_number?: boolean
+  address?: boolean
   passwordHash?: boolean
   isPhoneVerified?: boolean
   isEmailVerified?: boolean
@@ -721,7 +755,7 @@ export type UserSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "phone_number" | "passwordHash" | "isPhoneVerified" | "isEmailVerified" | "role" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "phone_number" | "address" | "passwordHash" | "isPhoneVerified" | "isEmailVerified" | "role" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   orders?: boolean | Prisma.User$ordersArgs<ExtArgs>
   paymentsVerified?: boolean | Prisma.User$paymentsVerifiedArgs<ExtArgs>
@@ -741,6 +775,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     name: string | null
     email: string | null
     phone_number: string | null
+    address: string | null
     passwordHash: string | null
     isPhoneVerified: boolean
     isEmailVerified: boolean
@@ -1176,6 +1211,7 @@ export interface UserFieldRefs {
   readonly name: Prisma.FieldRef<"User", 'String'>
   readonly email: Prisma.FieldRef<"User", 'String'>
   readonly phone_number: Prisma.FieldRef<"User", 'String'>
+  readonly address: Prisma.FieldRef<"User", 'String'>
   readonly passwordHash: Prisma.FieldRef<"User", 'String'>
   readonly isPhoneVerified: Prisma.FieldRef<"User", 'Boolean'>
   readonly isEmailVerified: Prisma.FieldRef<"User", 'Boolean'>

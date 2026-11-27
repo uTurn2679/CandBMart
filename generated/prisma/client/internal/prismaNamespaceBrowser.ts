@@ -57,6 +57,7 @@ export const ModelName = {
   Product: 'Product',
   ProductImage: 'ProductImage',
   ProductVariant: 'ProductVariant',
+  Review: 'Review',
   Coupon: 'Coupon',
   Order: 'Order',
   OrderItem: 'OrderItem',
@@ -86,6 +87,7 @@ export const UserScalarFieldEnum = {
   name: 'name',
   email: 'email',
   phone_number: 'phone_number',
+  address: 'address',
   passwordHash: 'passwordHash',
   isPhoneVerified: 'isPhoneVerified',
   isEmailVerified: 'isEmailVerified',
@@ -168,6 +170,23 @@ export const ProductVariantScalarFieldEnum = {
 } as const
 
 export type ProductVariantScalarFieldEnum = (typeof ProductVariantScalarFieldEnum)[keyof typeof ProductVariantScalarFieldEnum]
+
+
+export const ReviewScalarFieldEnum = {
+  id: 'id',
+  productId: 'productId',
+  customerName: 'customerName',
+  customerPhone: 'customerPhone',
+  rating: 'rating',
+  comment: 'comment',
+  images: 'images',
+  isApproved: 'isApproved',
+  verifiedPurchase: 'verifiedPurchase',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ReviewScalarFieldEnum = (typeof ReviewScalarFieldEnum)[keyof typeof ReviewScalarFieldEnum]
 
 
 export const CouponScalarFieldEnum = {
