@@ -502,33 +502,33 @@ export default function AnalyticsDashboard() {
       </div>
 
       {/* ========================================================================= */}
-      {/* 3. COST TRACKING & NET PROFIT HERO CARD (MARKETING, SALARY, OTHER COSTS) */}
+      {/* 3. COST TRACKING & NET PROFIT HERO CARD (WHITE BACKGROUND & CLEAN COLORS) */}
       {/* ========================================================================= */}
-      <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl border border-zinc-800 space-y-6">
+      <div className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white rounded-3xl p-6 sm:p-7 shadow-sm border border-zinc-200/80 dark:border-zinc-800 space-y-6">
         
         {/* Top Header Row: Revenue, Total Cost, Net Profit */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 pb-6 border-b border-zinc-800">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 pb-6 border-b border-zinc-100 dark:border-zinc-800">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-black uppercase tracking-widest text-emerald-400">
+              <span className="text-[11px] font-black uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
                 {currentSegment.label} আসল নিট লাভ (Actual Net Profit)
               </span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700">
+              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200/80 dark:border-zinc-700 font-bold">
                 {currentSegment.periodDescription}
               </span>
             </div>
             
             <div className="flex items-baseline gap-3 mt-2">
               <h3 className={`text-4xl sm:text-5xl font-black tracking-tight ${
-                currentSegment.isProfit ? "text-emerald-400" : "text-rose-400"
+                currentSegment.isProfit ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
               }`}>
                 {currentSegment.isProfit ? "৳" : "-৳"}
                 {Math.abs(currentSegment.netProfit).toLocaleString()}
               </h3>
               <span className={`text-xs font-black px-3 py-1 rounded-full border ${
                 currentSegment.isProfit
-                  ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-                  : "bg-rose-500/20 text-rose-400 border-rose-500/30"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                  : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
               }`}>
                 {currentSegment.profitMargin}% প্রফিট মার্জিন
               </span>
@@ -538,79 +538,176 @@ export default function AnalyticsDashboard() {
           <div className="flex items-center gap-3 self-stretch lg:self-auto">
             <button
               onClick={() => setShowSettingsModal(true)}
-              className="flex-1 lg:flex-initial flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-2xl text-xs font-bold transition border border-white/10"
+              className="flex-1 lg:flex-initial flex items-center justify-center gap-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 px-4 py-2.5 rounded-2xl text-xs font-bold transition border border-zinc-200 dark:border-zinc-700"
             >
-              <Settings2 size={13} className="text-amber-400" />
-              <span>বাজেট আপডেট করুন</span>
+              <Settings2 size={13} className="text-brand-orange" />
+              <span>সম্পূর্ণ বাজেট সেটিংস</span>
             </button>
           </div>
         </div>
 
-        {/* Financial Ledger Breakdown Equation */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-1 text-xs">
+        {/* Direct Input Section for Employee Salary & Marketing Cost */}
+        <div className="bg-zinc-50/90 dark:bg-zinc-950/60 p-4 sm:p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
+            <div>
+              <h4 className="text-xs font-black text-zinc-900 dark:text-white flex items-center gap-1.5 uppercase">
+                <DollarSign size={14} className="text-brand-orange" />
+                <span>কর্মী বেতন ও মার্কেটিং খরচ ইনপুট করুন (Employee Salary & Marketing Inputs)</span>
+              </h4>
+              <p className="text-[11px] text-zinc-500 font-medium">
+                এখানে মাসিক বাজেট লিখুন — বর্তমান {currentSegment.label} অনুযায়ী হিসাব নিজে থেকেই আপডেট হবে।
+              </p>
+            </div>
+            {settingsSuccess && (
+              <span className="text-xs font-bold text-emerald-600 flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 animate-in fade-in">
+                <Check size={12} /> {settingsSuccess}
+              </span>
+            )}
+          </div>
+
+          <form onSubmit={handleSaveSettings} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            {/* Marketing Cost Input */}
+            <div>
+              <label className="text-[11px] font-bold text-purple-900 dark:text-purple-300 block mb-1">
+                মাসিক মার্কেটিং খরচ (Marketing Cost)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-xs font-bold text-purple-400">৳</span>
+                <input
+                  type="number"
+                  value={marketingInput}
+                  onChange={(e) => setMarketingInput(e.target.value)}
+                  placeholder="যেমন: 5000"
+                  className="w-full pl-7 pr-3 py-2 text-xs font-bold bg-white dark:bg-zinc-900 border border-purple-200 dark:border-purple-800/60 rounded-xl text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-purple-500"
+                />
+              </div>
+              <span className="text-[10px] text-purple-600 dark:text-purple-400 font-semibold mt-0.5 block">
+                {currentSegment.label} ব্যয়: ৳{currentSegment.marketingCost.toLocaleString()}
+              </span>
+            </div>
+
+            {/* Employee Salary Input */}
+            <div>
+              <label className="text-[11px] font-bold text-blue-900 dark:text-blue-300 block mb-1">
+                মাসিক কর্মী বেতন (Employee Salary)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-xs font-bold text-blue-400">৳</span>
+                <input
+                  type="number"
+                  value={employeeInput}
+                  onChange={(e) => setEmployeeInput(e.target.value)}
+                  placeholder="যেমন: 15000"
+                  className="w-full pl-7 pr-3 py-2 text-xs font-bold bg-white dark:bg-zinc-900 border border-blue-200 dark:border-blue-800/60 rounded-xl text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold mt-0.5 block">
+                {currentSegment.label} ব্যয়: ৳{currentSegment.employeeFees.toLocaleString()}
+              </span>
+            </div>
+
+            {/* Other Costs Input */}
+            <div>
+              <label className="text-[11px] font-bold text-zinc-700 dark:text-zinc-300 block mb-1">
+                মাসিক অন্যান্য খরচ (Other Cost)
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-xs font-bold text-zinc-400">৳</span>
+                <input
+                  type="number"
+                  value={otherCostInput}
+                  onChange={(e) => setOtherCostInput(e.target.value)}
+                  placeholder="যেমন: 3000"
+                  className="w-full pl-7 pr-3 py-2 text-xs font-bold bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl text-zinc-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-zinc-500"
+                />
+              </div>
+              <span className="text-[10px] text-zinc-500 font-semibold mt-0.5 block">
+                {currentSegment.label} ব্যয়: ৳{currentSegment.otherCost.toLocaleString()}
+              </span>
+            </div>
+
+            {/* Save Button */}
+            <div>
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="w-full py-2.5 px-4 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-extrabold text-xs transition shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                <Check size={14} />
+                <span>{savingSettings ? "সেভ হচ্ছে..." : "খরচ সেভ করুন"}</span>
+              </button>
+              <span className="text-[10px] text-zinc-400 font-medium mt-0.5 block text-center">
+                ক্লিক করলেই রিয়েল-টাইমে আপডেট হবে
+              </span>
+            </div>
+          </form>
+        </div>
+
+        {/* Financial Ledger Breakdown 6 Boxes */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 pt-1 text-xs">
           
           {/* Gross Revenue (+) */}
-          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
-            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
-              <DollarSign size={10} className="text-emerald-400" />
+          <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50">
+            <span className="text-emerald-800 dark:text-emerald-400 block text-[11px] font-bold uppercase flex items-center gap-1">
+              <DollarSign size={12} className="text-emerald-600" />
               মোট বিক্রি (+)
             </span>
-            <span className="text-base font-black text-emerald-400 mt-1 block">
+            <span className="text-lg font-black text-emerald-700 dark:text-emerald-300 mt-1 block">
               ৳{currentSegment.grossRevenue.toLocaleString()}
             </span>
           </div>
 
           {/* COGS (-) */}
-          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
-            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
-              <ShoppingBag size={10} className="text-orange-400" />
+          <div className="p-3.5 rounded-2xl bg-orange-50/80 dark:bg-orange-950/30 border border-orange-200/70 dark:border-orange-900/50">
+            <span className="text-orange-800 dark:text-orange-400 block text-[11px] font-bold uppercase flex items-center gap-1">
+              <ShoppingBag size={12} className="text-orange-600" />
               পণ্যের ক্রয়মূল্য (-)
             </span>
-            <span className="text-base font-black text-rose-400 mt-1 block">
+            <span className="text-lg font-black text-orange-700 dark:text-orange-300 mt-1 block">
               -৳{currentSegment.cogs.toLocaleString()}
             </span>
           </div>
 
           {/* Marketing Cost (-) */}
-          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
-            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
-              <Megaphone size={10} className="text-purple-400" />
+          <div className="p-3.5 rounded-2xl bg-purple-50/80 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-900/50">
+            <span className="text-purple-800 dark:text-purple-400 block text-[11px] font-bold uppercase flex items-center gap-1">
+              <Megaphone size={12} className="text-purple-600" />
               মার্কেটিং ব্যয় (-)
             </span>
-            <span className="text-base font-black text-rose-400 mt-1 block">
+            <span className="text-lg font-black text-purple-700 dark:text-purple-300 mt-1 block">
               -৳{currentSegment.marketingCost.toLocaleString()}
             </span>
           </div>
 
-          {/* Employee Fees / Staff Pay (-) */}
-          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
-            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
-              <Users size={10} className="text-blue-400" />
+          {/* Employee Salary / Staff Pay (-) */}
+          <div className="p-3.5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50">
+            <span className="text-blue-800 dark:text-blue-400 block text-[11px] font-bold uppercase flex items-center gap-1">
+              <Users size={12} className="text-blue-600" />
               কর্মী বেতন ও ফি (-)
             </span>
-            <span className="text-base font-black text-rose-400 mt-1 block">
+            <span className="text-lg font-black text-blue-700 dark:text-blue-300 mt-1 block">
               -৳{currentSegment.employeeFees.toLocaleString()}
             </span>
           </div>
 
           {/* Other Costs (-) */}
-          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
-            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
-              <Briefcase size={10} className="text-slate-400" />
+          <div className="p-3.5 rounded-2xl bg-zinc-100/90 dark:bg-zinc-800/60 border border-zinc-200/80 dark:border-zinc-700">
+            <span className="text-zinc-700 dark:text-zinc-300 block text-[11px] font-bold uppercase flex items-center gap-1">
+              <Briefcase size={12} className="text-zinc-500" />
               অন্যান্য খরচ (-)
             </span>
-            <span className="text-base font-black text-rose-400 mt-1 block">
+            <span className="text-lg font-black text-zinc-800 dark:text-zinc-200 mt-1 block">
               -৳{currentSegment.otherCost.toLocaleString()}
             </span>
           </div>
 
           {/* Courier & Return Loss (-) */}
-          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
-            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
-              <Truck size={10} className="text-pink-400" />
+          <div className="p-3.5 rounded-2xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50">
+            <span className="text-rose-800 dark:text-rose-400 block text-[11px] font-bold uppercase flex items-center gap-1">
+              <Truck size={12} className="text-rose-600" />
               কুরিয়ার ও রিটার্ন (-)
             </span>
-            <span className="text-base font-black text-rose-400 mt-1 block">
+            <span className="text-lg font-black text-rose-700 dark:text-rose-300 mt-1 block">
               -৳{currentSegment.courierAndReturnLoss.toLocaleString()}
             </span>
           </div>
@@ -618,11 +715,11 @@ export default function AnalyticsDashboard() {
         </div>
 
         {/* Cost Summary Banner */}
-        <div className="pt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs border-t border-zinc-800/80">
-          <span className="text-zinc-400 font-medium">
+        <div className="pt-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs border-t border-zinc-100 dark:border-zinc-800">
+          <span className="text-zinc-500 dark:text-zinc-400 font-semibold">
             {currentSegment.label} সর্বমোট পরিচালন ব্যয় (Total Operating Cost):
           </span>
-          <span className="text-sm font-black text-rose-400">
+          <span className="text-base font-black text-rose-600 dark:text-rose-400">
             ৳{currentSegment.totalCost.toLocaleString()}
           </span>
         </div>
