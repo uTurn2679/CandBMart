@@ -144,10 +144,10 @@ export default function AnalyticsDashboard() {
         <div>
           <h2 className="text-base font-black text-zinc-900 dark:text-white flex items-center gap-2">
             <TrendingUp size={20} className="text-brand-orange" />
-            <span>সেলস ওভারভিউ ও লাভ-ক্ষতি (Sales & Profit)</span>
+            <span>সেলস ড্যাশবোর্ড ও রিপোর্ট (Sales Dashboard & Reports)</span>
           </h2>
           <p className="text-xs text-zinc-400 mt-0.5 font-medium">
-            আজকের ও মাসিক সেলস, আসল নিট লাভ এবং সম্পূর্ণ রিপোর্ট এক্সেল শিট
+            আজকের ও মাসিক সেলস, শীর্ষ বিক্রিত পণ্য এবং সম্পূর্ণ রিপোর্ট এক্সেল শিট
           </p>
         </div>
 
@@ -244,74 +244,7 @@ export default function AnalyticsDashboard() {
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. NET PROFIT & FINANCIAL BREAKDOWN (MAIN PART) */}
-      {/* ========================================================================= */}
-      <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl border border-zinc-800">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 pb-6 border-b border-zinc-800">
-          <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-widest text-emerald-400">
-              আসল নিট লাভ (Actual Net Profit)
-            </span>
-            <div className="flex items-baseline gap-3 mt-1.5">
-              <h3 className="text-4xl sm:text-5xl font-black text-white tracking-tight">
-                ৳{netProfitCalculator.netProfit.toLocaleString()}
-              </h3>
-              <span className="text-xs font-black px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                {netProfitCalculator.profitMargin}% প্রফিট মার্জিন
-              </span>
-            </div>
-          </div>
-
-          <button
-            onClick={handleDownloadExcel}
-            className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-2xl text-xs font-bold transition border border-white/10 self-stretch lg:self-auto text-center justify-center"
-          >
-            <Download size={14} className="text-emerald-400" />
-            <span>লাভ-ক্ষতির বিস্তারিত এক্সেল শিট ➔</span>
-          </button>
-        </div>
-
-        {/* Financial Breakdown Equation */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-6 text-xs">
-          <div>
-            <span className="text-zinc-400 block text-[10px] font-bold uppercase">মোট বিক্রি (+)</span>
-            <span className="text-sm font-black text-white mt-0.5 block">
-              ৳{netProfitCalculator.grossRevenue.toLocaleString()}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-rose-400 block text-[10px] font-bold uppercase">পণ্যের ক্রয়মূল্য (-)</span>
-            <span className="text-sm font-black text-rose-400 mt-0.5 block">
-              -৳{netProfitCalculator.totalCogs.toLocaleString()}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-rose-400 block text-[10px] font-bold uppercase">ডেলিভারি খরচ (-)</span>
-            <span className="text-sm font-black text-rose-400 mt-0.5 block">
-              -৳{netProfitCalculator.totalDeliveryExpense.toLocaleString()}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-rose-400 block text-[10px] font-bold uppercase">মার্কেটিং ব্যয় (-)</span>
-            <span className="text-sm font-black text-rose-400 mt-0.5 block">
-              -৳{netProfitCalculator.marketingCostMonthly.toLocaleString()}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-rose-400 block text-[10px] font-bold uppercase">রিটার্ন ক্ষতি (-)</span>
-            <span className="text-sm font-black text-rose-400 mt-0.5 block">
-              -৳{netProfitCalculator.returnLosses.toLocaleString()}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 3. TOP SELLING PRODUCTS & TOP LOCATIONS */}
+      {/* 2. TOP SELLING PRODUCTS & TOP LOCATIONS */}
       {/* ========================================================================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
@@ -412,7 +345,7 @@ export default function AnalyticsDashboard() {
       </div>
 
       {/* ========================================================================= */}
-      {/* 4. DEDICATED EXCEL EXPORT BANNER CARD */}
+      {/* 3. DEDICATED EXCEL EXPORT BANNER CARD */}
       {/* ========================================================================= */}
       <div className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3.5">
@@ -421,10 +354,10 @@ export default function AnalyticsDashboard() {
           </div>
           <div>
             <h4 className="text-sm font-black text-emerald-950 dark:text-emerald-200">
-              সমস্ত অর্ডারের সেলস ও লাভ-ক্ষতি এক্সেল শিট ডাউনলোড করুন
+              সমস্ত অর্ডারের সেলস রিপোর্ট এক্সেল শিট ডাউনলোড করুন
             </h4>
             <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">
-              তারিখ, মেমো নং, কাস্টমার ফোন, পণ্যের বিক্রয়মূল্য, ক্রয়মূল্য, কুরিয়ার চার্জ ও অর্ডারের আসল লাভ সহ পূর্ণাঙ্গ CSV/Excel ফাইল।
+              তারিখ, মেমো নং, কাস্টমার ফোন, ডেলিভারি ঠিকানা, পণ্যের বিবরণ এবং অর্ডারের স্ট্যাটাস সহ পূর্ণাঙ্গ CSV/Excel ফাইল।
             </p>
           </div>
         </div>
