@@ -106,6 +106,7 @@ export default function ModeratorDashboard() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
+  const [sendingSteadfastId, setSendingSteadfastId] = useState<string | null>(null);
 
   // Manual Order Modal State
   const [showManualOrderModal, setShowManualOrderModal] = useState(false);
@@ -273,6 +274,29 @@ export default function ModeratorDashboard() {
       showToast("ইমেইল সার্ভারে সংযোগ ব্যর্থ!", "error");
     } finally {
       setSendingEmailId(null);
+    }
+  };
+
+  // Handle Send to Steadfast
+  const handleSendToSteadfast = async (orderId: string) => {
+    try {
+      setSendingSteadfastId(orderId);
+      const res = await fetch(`/api/orders/${orderId}/steadfast`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(`পার্সেলটি স্টেডফাস্টে পাঠানো হয়েছে! ট্র্যাকিং কোড: ${data.trackingCode}`);
+        setOrders((prev) =>
+          prev.map((o) => (o.id === orderId ? { ...o, orderStatus: "SHIPPED", moderatorId: user?.id } : o))
+        );
+      } else {
+        showToast(data.error || "স্টেডফাস্টে পাঠাতে সমস্যা হয়েছে!", "error");
+      }
+    } catch {
+      showToast("কুরিয়ার সার্ভার সংযোগ ত্রুটি!", "error");
+    } finally {
+      setSendingSteadfastId(null);
     }
   };
 
@@ -749,6 +773,23 @@ export default function ModeratorDashboard() {
                             {/* Actions */}
                             <td className="py-3.5 px-4 text-right">
                               <div className="flex items-center justify-end gap-1.5">
+                                {/* Send to Steadfast Button */}
+                                {(order.orderStatus === "PENDING" || order.orderStatus === "PROCESSING") && (
+                                  <button
+                                    onClick={() => handleSendToSteadfast(order.id)}
+                                    disabled={sendingSteadfastId === order.id}
+                                    title="স্টেডফাস্ট কুরিয়ারে পাঠান"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors shadow-xs disabled:opacity-50"
+                                  >
+                                    {sendingSteadfastId === order.id ? (
+                                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <Truck className="w-3.5 h-3.5" />
+                                    )}
+                                    <span>Steadfast</span>
+                                  </button>
+                                )}
+
                                 {/* Cash Memo Modal / Print / Download */}
                                 <button
                                   onClick={() => setSelectedOrder(order)}

@@ -1364,80 +1364,81 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  {/* Status updates */}
+                  {/* Clean Order Actions for Moderator & Admin */}
                   <div className="space-y-3">
-                    <h3 className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">Order Status Update</h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">
+                        অর্ডার ও কুরিয়ার অ্যাকশন
+                      </h3>
+                      <span className="text-[10px] font-bold text-zinc-500">
+                        বর্তমান স্ট্যাটাস: <strong className="text-brand-orange">{selectedOrder.orderStatus}</strong>
+                      </span>
+                    </div>
                     
-                    <div className="space-y-3">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "PROCESSING" })}
-                          disabled={statusUpdateLoading || selectedOrder.orderStatus === "PROCESSING"}
-                          className="flex-1 bg-orange-50 hover:bg-orange-100 text-brand-orange border border-orange-200 p-2 rounded-xl text-[10px] font-bold transition"
-                        >
-                          Prep Items
-                        </button>
-                        <button
-                          onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "SHIPPED" })}
-                          disabled={statusUpdateLoading || selectedOrder.orderStatus === "SHIPPED"}
-                          className="flex-1 bg-brand-orange hover:bg-brand-orange/95 text-white p-2 rounded-xl text-[10px] font-bold transition shadow-lg shadow-brand-orange/10"
-                        >
-                          Dispatch
-                        </button>
-                        <button
-                          onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "OUT_FOR_DELIVERY" })}
-                          disabled={statusUpdateLoading || selectedOrder.orderStatus === "OUT_FOR_DELIVERY"}
-                          className="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 p-2 rounded-xl text-[10px] font-bold transition"
-                        >
-                          Out for Delivery
-                        </button>
-                        <button
-                          onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "DELIVERED" })}
-                          disabled={statusUpdateLoading || selectedOrder.orderStatus === "DELIVERED"}
-                          className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white p-2 rounded-xl text-[10px] font-bold transition shadow-lg shadow-emerald-600/10"
-                        >
-                          Deliver
-                        </button>
-                      </div>
-                      
-                      {/* Courier Dispatch Buttons */}
-                      <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleSendToPathao(selectedOrder.id)}
-                          disabled={sendingToPathao}
-                          className="bg-[#e2136e] hover:bg-[#c70f60] text-white p-2 rounded-xl text-[10px] font-bold transition shadow-lg shadow-[#e2136e]/20 flex items-center justify-center gap-1.5"
-                        >
-                          {sendingToPathao ? "Sending..." : "🚀 Send to Pathao"}
-                        </button>
+                    <div className="space-y-2.5">
+                      {/* 1. Primary Courier Dispatch Buttons */}
+                      <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
                           onClick={() => handleSendToSteadfast(selectedOrder.id)}
-                          disabled={sendingToSteadfast}
-                          className="bg-[#1da086] hover:bg-[#16856f] text-white p-2 rounded-xl text-[10px] font-bold transition shadow-lg shadow-[#1da086]/20 flex items-center justify-center gap-1.5"
+                          disabled={sendingToSteadfast || selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED"}
+                          className="bg-[#1da086] hover:bg-[#16856f] text-white p-2.5 rounded-xl text-xs font-black transition shadow-md shadow-[#1da086]/20 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
-                          {sendingToSteadfast ? "Sending..." : "📦 Send to Steadfast"}
+                          {sendingToSteadfast ? "স্টেডফাস্টে পাঠানো হচ্ছে..." : "📦 Send to Steadfast"}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleSendToPathao(selectedOrder.id)}
+                          disabled={sendingToPathao || selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED"}
+                          className="bg-[#e2136e] hover:bg-[#c70f60] text-white p-2.5 rounded-xl text-xs font-black transition shadow-md shadow-[#e2136e]/20 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                        >
+                          {sendingToPathao ? "পাঠাওতে পাঠানো হচ্ছে..." : "🚀 Send to Pathao"}
                         </button>
                       </div>
 
+                      {/* 2. Order Confirmation / Status Action */}
+                      <div className="grid grid-cols-2 gap-2">
+                        {selectedOrder.orderStatus === "PENDING" && (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "PROCESSING" })}
+                            disabled={statusUpdateLoading}
+                            className="bg-orange-50 hover:bg-orange-100 text-brand-orange border border-orange-200 p-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <CheckCircle size={13} />
+                            <span>কনফার্ম ও প্রসেস</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "CANCELLED" })}
+                          disabled={statusUpdateLoading || selectedOrder.orderStatus === "CANCELLED"}
+                          className={`bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
+                            selectedOrder.orderStatus === "PENDING" ? "" : "col-span-2"
+                          }`}
+                        >
+                          <span>✕ অর্ডার বাতিল করুন (Cancel)</span>
+                        </button>
+                      </div>
+
+                      {/* 3. Automatic Status Info Note */}
+                      <div className="p-2.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 rounded-xl text-[11px] text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-2">
+                        <CheckCircle size={14} className="text-emerald-600 shrink-0" />
+                        <span>কুরিয়ারে পার্সেল পাঠানোর পর <strong>Out for Delivery</strong> এবং <strong>Delivered</strong> স্ট্যাটাস স্টেডফাস্ট হতে স্বয়ংক্রিয়ভাবে আপডেট হবে।</span>
+                      </div>
+
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-400 mb-1.5 uppercase">Audit Notes (Optional)</label>
+                        <label className="block text-[10px] font-bold text-zinc-400 mb-1.5 uppercase">Audit Notes (ঐচ্ছিক)</label>
                         <input
                           type="text"
-                          placeholder="e.g. Dispatched via Pathao Courier"
+                          placeholder="e.g. কাস্টমারকে কল দিয়ে অর্ডার কনফার্ম করা হয়েছে"
                           value={statusNotes}
                           onChange={(e) => setStatusNotes(e.target.value)}
                           className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 text-xs font-semibold outline-none focus:border-brand-orange transition"
                         />
                       </div>
-
-                      <button
-                        onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "CANCELLED" })}
-                        disabled={statusUpdateLoading || selectedOrder.orderStatus === "CANCELLED"}
-                        className="w-full bg-rose-50 hover:bg-rose-100 border border-rose-100 text-rose-600 py-2 rounded-xl text-[10px] font-bold transition"
-                      >
-                        Cancel Order
-                      </button>
                     </div>
                   </div>
 

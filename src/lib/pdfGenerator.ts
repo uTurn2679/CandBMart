@@ -1,104 +1,543 @@
-import { jsPDF } from "jspdf";
 import fs from "fs";
 import path from "path";
+import os from "os";
+import { exec } from "child_process";
+import { promisify } from "util";
+import { jsPDF } from "jspdf";
 
-let cachedFontBase64: string | null = null;
+const execAsync = promisify(exec);
 
-function getBengaliFontBase64(): string | null {
-  if (cachedFontBase64) return cachedFontBase64;
+// Cache for public logo
+let cachedLogoBase64: string | null = null;
+function getLogoBase64(): string {
+  if (cachedLogoBase64) return cachedLogoBase64;
   try {
-    const fontPath = path.join(process.cwd(), "src", "assets", "fonts", "NotoSansBengali.ttf");
-    if (fs.existsSync(fontPath)) {
-      const buffer = fs.readFileSync(fontPath);
-      cachedFontBase64 = buffer.toString("base64");
-      return cachedFontBase64;
+    const logoPath = path.join(process.cwd(), "public", "logo.jpg");
+    if (fs.existsSync(logoPath)) {
+      const buffer = fs.readFileSync(logoPath);
+      cachedLogoBase64 = `data:image/jpeg;base64,${buffer.toString("base64")}`;
+      return cachedLogoBase64;
     }
   } catch (e) {
-    console.error("Failed to load NotoSansBengali font:", e);
+    console.error("Failed to load public/logo.jpg for PDF:", e);
   }
+  return "";
+}
+
+/**
+ * Locate Chrome, Chromium, or Edge binary on the host system.
+ */
+function findSystemBrowserPath(): string | null {
+  if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) {
+    return process.env.CHROME_BIN;
+  }
+  if (process.env.PUPPETEER_EXECUTABLE_PATH && fs.existsSync(process.env.PUPPETEER_EXECUTABLE_PATH)) {
+    return process.env.PUPPETEER_EXECUTABLE_PATH;
+  }
+
+  const candidatePaths = [
+    // Windows Edge (Installed on all Windows 10/11)
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    // Windows Chrome
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    // Linux Chromium / Chrome
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/snap/bin/chromium",
+    // macOS Chrome / Edge
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+  ];
+
+  for (const p of candidatePaths) {
+    try {
+      if (fs.existsSync(p)) {
+        return p;
+      }
+    } catch {
+      // Ignore permission or file-not-found errors
+    }
+  }
+
   return null;
 }
 
 /**
- * Reorders pre-base vowel signs (e-kar, i-kar, oi-kar) and decomposes composite vowels (o-kar, ou-kar)
- * so that linear font renderers without complex script shaping (like jsPDF) display them correctly.
+ * Generate HTML invoice string with modern styling & Bengali typography
  */
-export function reorderBengaliText(text: string): string {
-  if (!text) return "";
-  let s = String(text);
+function buildInvoiceHtml(order: any): string {
+  const logoDataUri = getLogoBase64();
+  const subtotal = Number(order.subtotalAmount || (Number(order.totalAmount || 0) - Number(order.deliveryCharge || 0)));
+  const deliveryCharge = Number(order.deliveryCharge || 0);
+  const discount = Number(order.discountAmount || 0);
+  const grandTotal = Number(order.totalAmount || 0);
 
-  // 1. Decompose O-kar (\u09CB) -> pre-base e-kar (\u09C7) + post-base aa-kar (\u09BE)
-  s = s.replace(/([\u0985-\u09B9\u09CE\u09DC-\u09DF](?:\u09CD[\u0985-\u09B9\u09CE\u09DC-\u09DF])*)(\u09CB)/g, "\u09C7$1\u09BE");
+  const isInside = order.deliveryZone === "INSIDE_DHAKA";
+  const zoneText = isInside ? "ঢাকার ভিতরে (Inside Dhaka)" : "ঢাকার বাইরে (Outside Dhaka)";
 
-  // 2. Decompose Ou-kar (\u09CC) -> pre-base e-kar (\u09C7) + \u09D7
-  s = s.replace(/([\u0985-\u09B9\u09CE\u09DC-\u09DF](?:\u09CD[\u0985-\u09B9\u09CE\u09DC-\u09DF])*)(\u09CC)/g, "\u09C7$1\u09D7");
+  const isCod = order.payment?.paymentMethod === "COD" || !order.payment?.paymentMethod;
+  const paymentMethodText = isCod ? "ক্যাশ অন ডেলিভারি (Cash on Delivery)" : String(order.payment?.paymentMethod || "COD");
 
-  // 3. Move pre-base vowels (e-kar \u09C7, i-kar \u09BF, oi-kar \u09C8) to BEFORE their preceding consonant/cluster
-  s = s.replace(/([\u0985-\u09B9\u09CE\u09DC-\u09DF](?:\u09CD[\u0985-\u09B9\u09CE\u09DC-\u09DF])*)([\u09BF\u09C7\u09C8])/g, "$2$1");
+  const dateStr = order.createdAt
+    ? new Date(order.createdAt).toLocaleDateString("bn-BD", { year: "numeric", month: "long", day: "numeric" })
+    : new Date().toLocaleDateString("bn-BD", { year: "numeric", month: "long", day: "numeric" });
 
-  return s;
+  const items = order.items || [];
+  const rowsHtml = items
+    .map((item: any, idx: number) => {
+      const unitPrice = Number(item.unitPrice || 0);
+      const qty = Number(item.quantity || 1);
+      const totalPrice = Number(item.totalPrice || unitPrice * qty);
+      const prodName = String(item.productName || item.product?.name || "Product");
+      const variantName = String(item.variantName || item.variant?.variantName || "Standard");
+
+      return `
+        <tr style="border-bottom: 1px solid #e2e8f0;">
+          <td style="padding: 10px 8px; color: #64748b; font-size: 12px;">${idx + 1}</td>
+          <td style="padding: 10px 8px; font-weight: 600; color: #0f172a; font-size: 13px;">${prodName}</td>
+          <td style="padding: 10px 8px; color: #64748b; font-size: 12px;">${variantName}</td>
+          <td style="padding: 10px 8px; text-align: center; font-weight: 600; color: #0f172a; font-size: 13px;">${qty}</td>
+          <td style="padding: 10px 8px; text-align: right; color: #334155; font-size: 12px;">${unitPrice.toLocaleString("en-US")} TK</td>
+          <td style="padding: 10px 8px; text-align: right; font-weight: 700; color: #0f172a; font-size: 13px;">${totalPrice.toLocaleString("en-US")} TK</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  return `<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <title>Cash-Memo-${order.orderNumber || "Invoice"}</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+    
+    @page {
+      size: A4 portrait;
+      margin: 12mm 15mm;
+    }
+    
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    
+    body {
+      font-family: 'Hind Siliguri', 'Segoe UI', Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      color: #0f172a;
+      background: #ffffff;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .top-bar {
+      height: 4px;
+      background: #f48721;
+      width: 100%;
+      border-radius: 2px;
+      margin-bottom: 20px;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+    }
+
+    .brand-col {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid #fed7aa;
+    }
+
+    .brand-col h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.1;
+    }
+
+    .brand-col .slogan {
+      margin: 3px 0 0 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: #ea580c;
+    }
+
+    .brand-col .hotline {
+      margin: 4px 0 0 0;
+      font-size: 11px;
+      color: #64748b;
+    }
+
+    .invoice-meta {
+      text-align: right;
+    }
+
+    .invoice-badge {
+      display: inline-block;
+      background: #ffedd5;
+      color: #ea580c;
+      border: 1px solid #fed7aa;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .order-num {
+      margin: 6px 0 2px 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .order-date {
+      margin: 2px 0;
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 500;
+    }
+
+    .order-status {
+      margin: 2px 0 0 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: #16a34a;
+    }
+
+    .info-grid {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .info-card {
+      flex: 1;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .info-card-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    .info-card-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 3px;
+    }
+
+    .info-card-text {
+      font-size: 12px;
+      color: #475569;
+      margin: 2px 0;
+    }
+
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+    }
+
+    .items-table th {
+      background: #f1f5f9;
+      padding: 9px 8px;
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      border-top: 1px solid #e2e8f0;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .terms-box {
+      flex: 1.3;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .terms-box h4 {
+      margin: 0 0 5px 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .terms-box p {
+      margin: 0;
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.5;
+    }
+
+    .calc-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .calc-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: #64748b;
+    }
+
+    .calc-row .val {
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .calc-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1.5px solid #e2e8f0;
+      padding-top: 8px;
+      margin-top: 4px;
+    }
+
+    .calc-total .label {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .calc-total .total-amount {
+      font-size: 17px;
+      font-weight: 800;
+      color: #ea580c;
+    }
+
+    .footer-row {
+      border-top: 1px solid #e2e8f0;
+      padding-top: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-top: 30px;
+    }
+
+    .footer-left {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .footer-left .appreciation {
+      color: #64748b;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .footer-right {
+      text-align: center;
+      width: 170px;
+    }
+
+    .sig-line {
+      border-top: 1px dashed #94a3b8;
+      margin-bottom: 4px;
+    }
+
+    .sig-label {
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar"></div>
+
+  <div class="header-row">
+    <div class="brand-col">
+      ${logoDataUri ? `<img src="${logoDataUri}" alt="Logo" class="brand-logo" />` : ""}
+      <div>
+        <h1>Grihokathon (গৃহকথন)</h1>
+        <p class="slogan">ঘর সাজাতে আপনার সাথে</p>
+        <p class="hotline">হটলাইন: +880 1804-914606 | ঢাকা, বাংলাদেশ</p>
+      </div>
+    </div>
+    <div class="invoice-meta">
+      <div class="invoice-badge">ক্যাশ মেমো / INVOICE</div>
+      <div class="order-num">#${order.orderNumber || "MEMO"}</div>
+      <div class="order-date">তারিখ: ${dateStr}</div>
+      <div class="order-status">স্ট্যাটাস: ${order.orderStatus || "CONFIRMED"}</div>
+    </div>
+  </div>
+
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="info-card-title">ক্রেতার তথ্য (Bill To)</div>
+      <div class="info-card-name">${order.customerName || "Customer"}</div>
+      <div class="info-card-text"><strong>মোবাইল:</strong> ${order.customerPhone || "N/A"}</div>
+      <div class="info-card-text"><strong>ঠিকানা:</strong> ${order.deliveryAddress || "Address on record"}</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-title">পেমেন্ট ও ডেলিভারি বিবরণ</div>
+      <div class="info-card-text"><strong>পদ্ধতি:</strong> ${paymentMethodText}</div>
+      <div class="info-card-text"><strong>ডেলিভারি জোন:</strong> ${zoneText}</div>
+      <div class="info-card-text"><strong>পেমেন্ট স্ট্যাটাস:</strong> ${order.paymentStatus || "PENDING"}</div>
+      ${order.payment?.transactionId ? `<div class="info-card-text"><strong>TrxID:</strong> ${order.payment.transactionId}</div>` : ""}
+    </div>
+  </div>
+
+  <table class="items-table">
+    <thead>
+      <tr>
+        <th style="width: 35px;">#</th>
+        <th>বিবরণ (Item Description)</th>
+        <th style="width: 120px;">ভ্যারিয়েন্ট</th>
+        <th style="width: 60px; text-align: center;">পরিমাণ</th>
+        <th style="width: 100px; text-align: right;">একক মূল্য</th>
+        <th style="width: 110px; text-align: right;">মোট টাকা</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+
+  <div class="summary-row">
+    <div class="terms-box">
+      <h4>শর্তাবলী ও নোটিশ (Terms & Notice):</h4>
+      <p>পণ্য গ্রহণের সময় ডেলিভারি রাইডারের সামনে চেক করে বুঝে নিন। কোনো সমস্যা পরিলক্ষিত হলে সাথে সাথে আমাদের হটলাইনে (+880 1804-914606) জানান।</p>
+    </div>
+    <div class="calc-box">
+      <div class="calc-row">
+        <span>সাবটোটাল (Subtotal):</span>
+        <span class="val">${subtotal.toLocaleString("en-US")} TK</span>
+      </div>
+      <div class="calc-row">
+        <span>ডেলিভারি চার্জ (Delivery):</span>
+        <span class="val">${deliveryCharge === 0 ? "ফ্রি (0 TK)" : `${deliveryCharge.toLocaleString("en-US")} TK`}</span>
+      </div>
+      ${
+        discount > 0
+          ? `
+      <div class="calc-row" style="color: #16a34a;">
+        <span>ডিসকাউন্ট (Discount):</span>
+        <span class="val" style="color: #16a34a;">-${discount.toLocaleString("en-US")} TK</span>
+      </div>`
+          : ""
+      }
+      <div class="calc-total">
+        <span class="label">সর্বমোট প্রদেয় (Grand Total):</span>
+        <span class="total-amount">${grandTotal.toLocaleString("en-US")} TK</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-row">
+    <div class="footer-left">
+      <div>✓ কম্পিউটার জেনারেটেড অফিশিয়াল ক্যাশ মেমো। কোনো ম্যানুয়াল সইয়ের প্রয়োজন নেই।</div>
+      <div class="appreciation">গৃহকথন বেছে নেওয়ার জন্য ধন্যবাদ!</div>
+    </div>
+    <div class="footer-right">
+      <div class="sig-line"></div>
+      <div class="sig-label">কর্তৃপক্ষের স্বাক্ষর</div>
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
-export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
+/**
+ * Fallback: Pure jsPDF generator with clean English / bilingual labels
+ * Prevents missing characters or broken vowels when Chromium/Edge is not installed.
+ */
+function generateJsPdfFallback(order: any): Buffer {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
     format: "a4",
   });
 
-  const fontBase64 = getBengaliFontBase64();
-  if (fontBase64) {
-    doc.addFileToVFS("NotoSansBengali.ttf", fontBase64);
-    doc.addFont("NotoSansBengali.ttf", "NotoSansBengali", "normal");
-    doc.setFont("NotoSansBengali");
-  }
-
-  const b = (str: string) => reorderBengaliText(str);
-
-  const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
+  const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
   let y = 16;
 
-  // 1. Top Decorative Brand Bar
-  doc.setFillColor(244, 135, 33); // Brand orange
+  // Header Brand Bar
+  doc.setFillColor(244, 135, 33);
   doc.rect(margin, y, pageWidth - margin * 2, 3, "F");
-  y += 8;
+  y += 9;
 
-  // 2. Header: Company Info (Left) & Invoice Title (Right)
-  doc.setTextColor(15, 23, 42); // Zinc 900
-  doc.setFontSize(17);
-  doc.text(`Grihokathon - ${b("গৃহকথন")}`, margin, y);
+  // Company Info
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(15, 23, 42);
+  doc.text("Grihokathon (Ghar Sajate Apnar Sathe)", margin, y);
 
-  // Invoice Tag (Right)
-  doc.setFillColor(255, 247, 237);
-  doc.setDrawColor(254, 215, 170);
-  doc.roundedRect(pageWidth - margin - 52, y - 6, 52, 8, 2, 2, "FD");
+  // Badge
+  doc.setFillColor(255, 237, 213);
+  doc.roundedRect(pageWidth - margin - 52, y - 6, 52, 8, 2, 2, "F");
   doc.setFontSize(9.5);
   doc.setTextColor(234, 88, 12);
-  doc.text(`INVOICE / ${b("ক্যাশ মেমো")}`, pageWidth - margin - 26, y - 0.5, { align: "center" });
+  doc.text("INVOICE / CASH MEMO", pageWidth - margin - 26, y - 0.5, { align: "center" });
+
+  y += 5.5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text("Hotline: +880 1804-914606 | Dhaka, Bangladesh", margin, y);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`#${order.orderNumber || "MEMO"}`, pageWidth - margin, y, { align: "right" });
 
   y += 5;
-  doc.setFontSize(10);
-  doc.setTextColor(244, 135, 33);
-  doc.text(b("ঘর সাজাতে আপনার সাথে"), margin, y);
-
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text(`#${order.orderNumber}`, pageWidth - margin, y, { align: "right" });
-
-  y += 4.5;
-  doc.setFontSize(8.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Hotline: +880 1804-914606 | Dhaka, Bangladesh`, margin, y);
-
   const dateStr = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" })
     : new Date().toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
   doc.text(`Date: ${dateStr}`, pageWidth - margin, y, { align: "right" });
 
   y += 4.5;
-  doc.setTextColor(22, 163, 74); // Emerald 600
-  doc.setFontSize(8.5);
+  doc.setTextColor(22, 163, 74);
+  doc.setFont("helvetica", "bold");
   doc.text(`Status: ${order.orderStatus || "CONFIRMED"}`, pageWidth - margin, y, { align: "right" });
 
   y += 7;
@@ -106,55 +545,51 @@ export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
   doc.line(margin, y, pageWidth - margin, y);
   y += 6;
 
-  // 3. Customer (Bill To) & Order Meta Box
-  const boxHeight = 30;
+  // Box
+  const boxHeight = 28;
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
   doc.roundedRect(margin, y, pageWidth - margin * 2, boxHeight, 3, 3, "FD");
 
   const midX = margin + (pageWidth - margin * 2) / 2;
 
-  // Left: Bill To
+  // Bill To
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
-  doc.text(`BILL TO / ${b("ক্রেতার তথ্য:")}`, margin + 4, y + 5);
+  doc.setFont("helvetica", "bold");
+  doc.text("BILL TO / CUSTOMER DETAILS:", margin + 4, y + 5);
 
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(b(String(order.customerName || "Customer")), margin + 4, y + 10.5);
+  doc.text(String(order.customerName || "Customer"), margin + 4, y + 10.5);
 
   doc.setFontSize(8.5);
+  doc.setFont("helvetica", "normal");
   doc.setTextColor(71, 85, 105);
-  doc.text(`Phone: ${order.customerPhone || ""}`, margin + 4, y + 15.5);
+  doc.text(`Phone: ${order.customerPhone || "N/A"}`, margin + 4, y + 15.5);
 
-  const rawAddress = String(order.deliveryAddress || "Address on record");
-  const addressLines = doc.splitTextToSize(`Address: ${b(rawAddress)}`, midX - margin - 8);
+  const addressLines = doc.splitTextToSize(`Address: ${order.deliveryAddress || "N/A"}`, midX - margin - 8);
   doc.text(addressLines.slice(0, 2), margin + 4, y + 20);
 
-  // Right: Payment & Delivery Meta
+  // Meta Right
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
-  doc.text(`PAYMENT & SHIPPING / ${b("পেমেন্ট ও ডেলিভারি:")}`, midX + 4, y + 5);
+  doc.setFont("helvetica", "bold");
+  doc.text("PAYMENT & DELIVERY:", midX + 4, y + 5);
 
   doc.setFontSize(8.5);
+  doc.setFont("helvetica", "normal");
   doc.setTextColor(15, 23, 42);
   const isCod = order.payment?.paymentMethod === "COD" || !order.payment?.paymentMethod;
-  const methodStr = isCod ? `Cash on Delivery (${b("ক্যাশ অন ডেলিভারি")})` : String(order.payment?.paymentMethod);
-  doc.text(`Method: ${methodStr}`, midX + 4, y + 10.5);
+  doc.text(`Method: ${isCod ? "Cash on Delivery (COD)" : String(order.payment?.paymentMethod || "COD")}`, midX + 4, y + 10.5);
 
   const isInside = order.deliveryZone === "INSIDE_DHAKA";
-  const zoneStr = isInside ? `Inside Dhaka (${b("ঢাকার ভিতরে")})` : `Outside Dhaka (${b("ঢাকার বাইরে")})`;
-  doc.text(`Zone: ${zoneStr}`, midX + 4, y + 15.5);
-
-  if (order.payment?.transactionId) {
-    doc.text(`TrxID: ${order.payment.transactionId}`, midX + 4, y + 20);
-  } else {
-    doc.text(`Payment Status: ${order.paymentStatus || "PENDING"}`, midX + 4, y + 20);
-  }
+  doc.text(`Zone: ${isInside ? "Inside Dhaka" : "Outside Dhaka"}`, midX + 4, y + 15.5);
+  doc.text(`Payment Status: ${order.paymentStatus || "PENDING"}`, midX + 4, y + 20);
 
   y += boxHeight + 8;
 
-  // 4. Products Table Header
+  // Table Header
   const tableWidth = pageWidth - margin * 2;
   const colX = {
     idx: margin + 3,
@@ -169,21 +604,21 @@ export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
   doc.roundedRect(margin, y, tableWidth, 8, 1.5, 1.5, "F");
 
   doc.setFontSize(8);
+  doc.setFont("helvetica", "bold");
   doc.setTextColor(71, 85, 105);
   doc.text("#", colX.idx, y + 5.5);
-  doc.text(`ITEM DESCRIPTION (${b("বিবরণ")})`, colX.item, y + 5.5);
-  doc.text(`VARIANT (${b("ভ্যারিয়েন্ট")})`, colX.variant, y + 5.5);
-  doc.text(`QTY (${b("পরিমাণ")})`, colX.qty, y + 5.5, { align: "center" });
-  doc.text(`UNIT PRICE`, colX.unitPrice, y + 5.5, { align: "right" });
-  doc.text(`TOTAL (${b("মোট")})`, colX.totalPrice, y + 5.5, { align: "right" });
+  doc.text("ITEM DESCRIPTION", colX.item, y + 5.5);
+  doc.text("VARIANT", colX.variant, y + 5.5);
+  doc.text("QTY", colX.qty, y + 5.5, { align: "center" });
+  doc.text("UNIT PRICE", colX.unitPrice, y + 5.5, { align: "right" });
+  doc.text("TOTAL", colX.totalPrice, y + 5.5, { align: "right" });
 
   y += 9;
 
-  // 5. Products Table Rows
+  // Rows
   const items = order.items || [];
   doc.setFontSize(8.5);
-  doc.setTextColor(15, 23, 42);
-
+  doc.setFont("helvetica", "normal");
   items.forEach((item: any, i: number) => {
     const rowY = y + 5;
     const unitPrice = Number(item.unitPrice || 0);
@@ -195,19 +630,17 @@ export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
 
     doc.setTextColor(15, 23, 42);
     const rawProdName = String(item.productName || item.product?.name || "Product");
-    const prodName = doc.splitTextToSize(b(rawProdName), 78);
+    const prodName = doc.splitTextToSize(rawProdName, 78);
     doc.text(prodName[0] || "", colX.item, rowY);
 
     doc.setTextColor(100, 116, 139);
     const rawVariant = String(item.variantName || item.variant?.variantName || "Standard");
-    doc.text(b(rawVariant), colX.variant, rowY);
+    doc.text(rawVariant, colX.variant, rowY);
 
     doc.setTextColor(15, 23, 42);
     doc.text(String(qty), colX.qty, rowY, { align: "center" });
-    doc.text(`${unitPrice.toLocaleString()} TK`, colX.unitPrice, rowY, { align: "right" });
-
-    doc.setTextColor(15, 23, 42);
-    doc.text(`${totalPrice.toLocaleString()} TK`, colX.totalPrice, rowY, { align: "right" });
+    doc.text(`${unitPrice.toLocaleString("en-US")} TK`, colX.unitPrice, rowY, { align: "right" });
+    doc.text(`${totalPrice.toLocaleString("en-US")} TK`, colX.totalPrice, rowY, { align: "right" });
 
     y += 8;
     doc.setDrawColor(241, 245, 249);
@@ -216,83 +649,106 @@ export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
 
   y += 6;
 
-  // 6. Summary Box & Terms
+  // Calculation
   const subtotal = Number(order.subtotalAmount || (Number(order.totalAmount || 0) - Number(order.deliveryCharge || 0)));
   const deliveryCharge = Number(order.deliveryCharge || 0);
   const discount = Number(order.discountAmount || 0);
   const grandTotal = Number(order.totalAmount || 0);
 
-  // Left: Notice
-  const noticeWidth = 85;
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(margin, y, noticeWidth, 26, 2, 2, "FD");
-
-  doc.setFontSize(8);
-  doc.setTextColor(15, 23, 42);
-  doc.text(`Terms & Notice (${b("শর্তাবলী ও নোটিশ")}):`, margin + 3, y + 5);
-  doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  const noticeLines = doc.splitTextToSize(
-    b("পণ্য গ্রহণের সময় ডেলিভারি রাইডারের সামনে চেক করে বুঝে নিন। কোনো সমস্যা হলে হটলাইনে জানান (+880 1804-914606)।"),
-    noticeWidth - 6
-  );
-  doc.text(noticeLines, margin + 3, y + 10);
-
-  // Right: Calculation Math
   const mathX = pageWidth - margin;
   const labelX = pageWidth - margin - 55;
 
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Subtotal (${b("সাবটোটাল")}):`, labelX, y + 4);
+  doc.text("Subtotal:", labelX, y + 4);
   doc.setTextColor(15, 23, 42);
-  doc.text(`${subtotal.toLocaleString()} TK`, mathX, y + 4, { align: "right" });
+  doc.text(`${subtotal.toLocaleString("en-US")} TK`, mathX, y + 4, { align: "right" });
 
   doc.setTextColor(100, 116, 139);
-  doc.text(`Delivery (${b("ডেলিভারি")}):`, labelX, y + 9);
+  doc.text("Delivery Charge:", labelX, y + 9);
   doc.setTextColor(15, 23, 42);
-  doc.text(deliveryCharge === 0 ? "FREE (0 TK)" : `${deliveryCharge.toLocaleString()} TK`, mathX, y + 9, { align: "right" });
+  doc.text(deliveryCharge === 0 ? "FREE (0 TK)" : `${deliveryCharge.toLocaleString("en-US")} TK`, mathX, y + 9, { align: "right" });
 
   let offset = 0;
   if (discount > 0) {
     offset = 5;
     doc.setTextColor(22, 163, 74);
-    doc.text(`Discount (${b("ডিসকাউন্ট")}):`, labelX, y + 14);
-    doc.text(`-${discount.toLocaleString()} TK`, mathX, y + 14, { align: "right" });
+    doc.text("Discount:", labelX, y + 14);
+    doc.text(`-${discount.toLocaleString("en-US")} TK`, mathX, y + 14, { align: "right" });
   }
 
   doc.setDrawColor(226, 232, 240);
   doc.line(labelX, y + 13 + offset, mathX, y + 13 + offset);
 
-  // Grand Total Highlight
-  doc.setFontSize(10.5);
+  // Grand Total
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
   doc.setTextColor(15, 23, 42);
-  doc.text(`Total (${b("সর্বমোট প্রদেয়")}):`, labelX, y + 19 + offset);
+  doc.text("Grand Total:", labelX, y + 19 + offset);
 
   doc.setFontSize(13);
-  doc.setTextColor(234, 88, 12); // Brand orange
-  doc.text(`${grandTotal.toLocaleString()} TK`, mathX, y + 19 + offset, { align: "right" });
+  doc.setTextColor(234, 88, 12);
+  doc.text(`${grandTotal.toLocaleString("en-US")} TK`, mathX, y + 19 + offset, { align: "right" });
 
-  y += 36 + offset;
+  y += 34 + offset;
 
-  // 7. Signature & Footer Note
+  // Footer
   doc.setDrawColor(226, 232, 240);
   doc.line(margin, y, pageWidth - margin, y);
-  y += 8;
+  y += 7;
 
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
-  doc.text(`✓ Computer generated official cash memo. No physical signature required.`, margin, y);
-  doc.text(b("গৃহকথন বেছে নেওয়ার জন্য ধন্যবাদ!"), margin, y + 4.5);
+  doc.text("Computer generated official cash memo. Thank you for choosing Grihokathon!", margin, y);
 
   const sigX = pageWidth - margin - 35;
-  doc.setDrawColor(148, 163, 184);
   doc.line(sigX - 10, y + 2, pageWidth - margin, y + 2);
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Authority Signature / ${b("কর্তৃপক্ষের স্বাক্ষর")}`, sigX + 10, y + 6, { align: "center" });
+  doc.text("Authorized Signature", sigX + 10, y + 6, { align: "center" });
 
   const arrayBuffer = doc.output("arraybuffer");
   return Buffer.from(arrayBuffer);
+}
+
+/**
+ * Main export: generates PDF buffer using native Chromium/Edge for 100% pixel-perfect
+ * Bengali typography, falling back to clean jsPDF if no headless browser is available.
+ */
+export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
+  const browserPath = findSystemBrowserPath();
+
+  if (browserPath) {
+    let tmpDir: string | null = null;
+    try {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cash-memo-"));
+      const htmlFile = path.join(tmpDir, "invoice.html");
+      const pdfFile = path.join(tmpDir, "invoice.pdf");
+
+      const htmlContent = buildInvoiceHtml(order);
+      fs.writeFileSync(htmlFile, htmlContent, "utf-8");
+
+      // Execute headless browser to print pixel-perfect PDF with full Bengali shaping (HarfBuzz)
+      const command = `"${browserPath}" --headless=new --no-sandbox --disable-gpu --disable-extensions --user-data-dir="${tmpDir}" --no-pdf-header-footer --print-to-pdf="${pdfFile}" "${htmlFile}"`;
+      
+      await execAsync(command, { timeout: 20000 });
+
+      if (fs.existsSync(pdfFile) && fs.statSync(pdfFile).size > 1000) {
+        const pdfBuffer = fs.readFileSync(pdfFile);
+        return pdfBuffer;
+      }
+    } catch (browserError) {
+      console.warn("Headless browser PDF printing failed, using fallback jsPDF:", browserError);
+    } finally {
+      if (tmpDir && fs.existsSync(tmpDir)) {
+        try {
+          fs.rmSync(tmpDir, { recursive: true, force: true });
+        } catch {}
+      }
+    }
+  }
+
+  // Tier 2 Fallback
+  return generateJsPdfFallback(order);
 }
