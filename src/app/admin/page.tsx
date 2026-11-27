@@ -21,15 +21,17 @@ import {
   Tags,
   Bell,
   AlertTriangle,
-  Boxes
+  Boxes,
+  TrendingUp
 } from "lucide-react";
+import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 
 export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
-  // Tab navigation: "ORDERS" | "COUPONS" | "SETTINGS" | "PRODUCTS" | "OFFER_ZONE"
-  const [activeTab, setActiveTab] = useState<"ORDERS" | "COUPONS" | "SETTINGS" | "PRODUCTS" | "OFFER_ZONE">("ORDERS");
+  // Tab navigation: "ANALYTICS" | "ORDERS" | "COUPONS" | "SETTINGS" | "PRODUCTS" | "OFFER_ZONE"
+  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "COUPONS" | "SETTINGS" | "PRODUCTS" | "OFFER_ZONE">("ANALYTICS");
 
   // General Category reference list
   const [categories, setCategories] = useState<any[]>([]);
@@ -113,6 +115,7 @@ export default function AdminDashboard() {
   const [pName, setPName] = useState("");
   const [pDescription, setPDescription] = useState("");
   const [pPrice, setPPrice] = useState("");
+  const [pCostPrice, setPCostPrice] = useState("");
   const [pComparePrice, setPComparePrice] = useState("");
   const [pSku, setPSku] = useState("");
   const [pCategoryId, setPCategoryId] = useState("");
@@ -569,6 +572,7 @@ export default function AdminDashboard() {
       name: pName,
       description: pDescription,
       price: pPrice,
+      costPrice: pCostPrice || undefined,
       compareAtPrice: pComparePrice || undefined,
       sku: pSku || undefined,
       categoryId: pCategoryId,
@@ -590,6 +594,7 @@ export default function AdminDashboard() {
         setPName("");
         setPDescription("");
         setPPrice("");
+        setPCostPrice("");
         setPComparePrice("");
         setPSku("");
         setPCategoryId("");
@@ -661,6 +666,7 @@ export default function AdminDashboard() {
           name: editingProduct.name,
           description: editingProduct.description,
           price: editingProduct.price,
+          costPrice: editingProduct.costPrice || null,
           compareAtPrice: editingProduct.compareAtPrice || null,
           sku: editingProduct.sku,
           categoryId: editingProduct.categoryId,
@@ -814,6 +820,18 @@ export default function AdminDashboard() {
         {/* Navigation tabs */}
         <div className="flex gap-4 border-b border-zinc-150 dark:border-zinc-850 overflow-x-auto scrollbar-none shrink-0">
           <button
+            onClick={() => setActiveTab("ANALYTICS")}
+            className={`pb-3 text-xs font-bold border-b-2 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
+              activeTab === "ANALYTICS"
+                ? "border-brand-orange text-brand-orange"
+                : "border-transparent text-zinc-400 hover:text-zinc-600"
+            }`}
+          >
+            <TrendingUp size={16} />
+            <span>অ্যানালিটিক্স ও লাভ-ক্ষতি (Analytics & Profit)</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("ORDERS")}
             className={`pb-3 text-xs font-bold border-b-2 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 ${
               activeTab === "ORDERS"
@@ -862,6 +880,9 @@ export default function AdminDashboard() {
           </button>
           
         </div>
+
+        {/* ================================== TAB 0: ANALYTICS & PROFIT ================================== */}
+        {activeTab === "ANALYTICS" && <AnalyticsDashboard />}
 
         {/* ================================== TAB 1: ORDERS LISTINGS ================================== */}
         {activeTab === "ORDERS" && (
@@ -1408,9 +1429,9 @@ export default function AdminDashboard() {
                       </select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">Price (TK)</label>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">বিক্রয়মূল্য (TK)</label>
                         <input
                           type="number"
                           placeholder="e.g. 750"
@@ -1421,7 +1442,17 @@ export default function AdminDashboard() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">Compare At Price</label>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">ক্রয়মূল্য (Cost TK)</label>
+                        <input
+                          type="number"
+                          placeholder="e.g. 450"
+                          value={pCostPrice}
+                          onChange={(e) => setPCostPrice(e.target.value)}
+                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">ডিসকাউন্ট পূর্বমূল্য</label>
                         <input
                           type="number"
                           placeholder="e.g. 950"
@@ -1553,9 +1584,9 @@ export default function AdminDashboard() {
                       </select>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">Price (TK)</label>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">বিক্রয়মূল্য (TK)</label>
                         <input
                           type="number"
                           value={editingProduct.price}
@@ -1565,7 +1596,17 @@ export default function AdminDashboard() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">Compare At Price</label>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">ক্রয়মূল্য (Cost TK)</label>
+                        <input
+                          type="number"
+                          placeholder="e.g. 450"
+                          value={editingProduct.costPrice || ""}
+                          onChange={(e) => setEditingProduct({ ...editingProduct, costPrice: e.target.value ? parseFloat(e.target.value) : null })}
+                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 outline-none focus:border-brand-orange transition"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 uppercase tracking-wider">ডিসকাউন্ট পূর্বমূল্য</label>
                         <input
                           type="number"
                           value={editingProduct.compareAtPrice || ""}

@@ -286,6 +286,15 @@ export async function POST(request: Request) {
       );
     }
 
+    // 7. Record Analytics Telemetry Event
+    prisma.analyticsEvent.create({
+      data: {
+        type: "ORDER_COMPLETE",
+        path: "/checkout",
+        metadata: JSON.stringify({ orderNumber: order.orderNumber, amount: order.totalAmount }),
+      },
+    }).catch(() => {});
+
     return NextResponse.json({
       success: true,
       message: "Order placed successfully.",

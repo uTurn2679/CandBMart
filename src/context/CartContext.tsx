@@ -49,6 +49,18 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [cart, isLoaded]);
 
   const addToCart = (newItem: Omit<CartItem, "quantity">, quantity = 1) => {
+    // Non-blocking telemetry
+    try {
+      fetch("/api/analytics/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event: "ADD_TO_CART",
+          metadata: { productId: newItem.productId, name: newItem.name, quantity },
+        }),
+      }).catch(() => {});
+    } catch (e) {}
+
     setCart((prev) => {
       const existing = prev.find((item) => item.variantId === newItem.variantId);
       if (existing) {

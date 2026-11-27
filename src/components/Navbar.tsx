@@ -54,6 +54,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
+  // Telemetry: Log page view
+  useEffect(() => {
+    try {
+      fetch("/api/analytics/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event: "PAGE_VIEW",
+          path: typeof window !== "undefined" ? window.location.pathname : "/",
+        }),
+      }).catch(() => {});
+    } catch (e) {}
+  }, []);
+
   // Sync with external search query if provided
   useEffect(() => {
     if (externalSearchQuery !== undefined) {

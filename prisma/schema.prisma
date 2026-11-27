@@ -55,6 +55,7 @@ model Product {
   slug             String           @unique
   description      String?
   price            Float
+  costPrice        Float?           @default(0) // Buying cost / ক্রয়মূল্য
   compareAtPrice   Float?
   sku              String?          @unique
   stockQuantity    Int              @default(0)
@@ -204,4 +205,15 @@ model SystemSetting {
   value       String
   description String?
   updatedAt   DateTime @updatedAt
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(uuid())
+  type      String   // "PAGE_VIEW", "ADD_TO_CART", "CHECKOUT_INIT", "ORDER_COMPLETE"
+  path      String?
+  sessionId String?
+  metadata  String?  // JSON string
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
 }

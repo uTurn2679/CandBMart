@@ -82,3 +82,8 @@ export type OrderTracking = Prisma.OrderTrackingModel
  * 
  */
 export type SystemSetting = Prisma.SystemSettingModel
+/**
+ * Model AnalyticsEvent
+ * 
+ */
+export type AnalyticsEvent = Prisma.AnalyticsEventModel

@@ -16,6 +16,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       name,
       description,
       price,
+      costPrice,
       compareAtPrice,
       sku,
       categoryId,
@@ -31,6 +32,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (name !== undefined) updateData.name = name;
     if (description !== undefined) updateData.description = description === "" ? null : description;
     if (price !== undefined) updateData.price = parseFloat(price);
+    if (costPrice !== undefined) updateData.costPrice = costPrice === "" ? null : parseFloat(costPrice);
     if (compareAtPrice !== undefined) {
       updateData.compareAtPrice = compareAtPrice ? parseFloat(compareAtPrice) : null;
     }
