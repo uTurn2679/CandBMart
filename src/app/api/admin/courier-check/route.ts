@@ -167,6 +167,12 @@ export async function GET(request: Request) {
         cancelledParcels: combinedCancelled,
         deliverySuccessRate: deliverySuccessRate !== null ? `${deliverySuccessRate}%` : "N/A",
         returnRate: returnRate !== null ? `${returnRate}%` : "N/A",
+        otherShopsDelivered: steadfastData.deliveredParcels,
+        otherShopsCancelled: steadfastData.cancelledParcels,
+        otherShopsTotal: steadfastData.totalParcels,
+        internalDelivered,
+        internalCancelled,
+        internalTotal,
       },
       couriers: {
         steadfast: {

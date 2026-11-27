@@ -166,45 +166,48 @@ export default function CourierCheckWidget({
         </div>
       </div>
 
-      {/* 3 Stats Boxes: Total, Delivered, Returned */}
-      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+      {/* 3 Stats Boxes: Total, Delivered from other shops, Returned from other shops */}
+      <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
         
         {/* Total Parcels */}
-        <div className="p-2 rounded-xl bg-white/80 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
-          <span className="text-[10px] font-bold text-zinc-400 block uppercase">মোট পার্সেল</span>
-          <span className="text-base font-black text-zinc-900 dark:text-white mt-0.5 block">
+        <div className="p-2.5 rounded-xl bg-white/90 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+          <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 block uppercase">অন্যান্য শপে মোট পার্সেল</span>
+          <span className="text-lg font-black text-zinc-900 dark:text-white mt-0.5 block">
             {stats.totalParcels} <span className="text-[10px] font-bold text-zinc-400">টি</span>
           </span>
-        </div>
-
-        {/* Delivered Parcels */}
-        <div className="p-2 rounded-xl bg-white/80 dark:bg-zinc-900 border border-emerald-200 dark:border-emerald-900/60">
-          <span className="text-[10px] font-bold text-emerald-600 block uppercase">রিসিভ করেছেন</span>
-          <span className="text-base font-black text-emerald-600 mt-0.5 block">
-            {stats.deliveredParcels} <span className="text-[10px] font-bold text-zinc-400">টি</span>
-          </span>
-          <span className="text-[9px] font-extrabold text-emerald-700 dark:text-emerald-400">
-            {stats.deliverySuccessRate} সাকসেস
+          <span className="text-[9px] font-bold text-zinc-400">
+            সর্বমোট বুকিং
           </span>
         </div>
 
-        {/* Returned Parcels */}
-        <div className="p-2 rounded-xl bg-white/80 dark:bg-zinc-900 border border-rose-200 dark:border-rose-900/60">
-          <span className="text-[10px] font-bold text-rose-600 block uppercase">রিটার্ন করেছেন</span>
-          <span className="text-base font-black text-rose-600 mt-0.5 block">
-            {stats.cancelledParcels} <span className="text-[10px] font-bold text-zinc-400">টি</span>
+        {/* Delivered Parcels from other shops */}
+        <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+          <span className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-400 block uppercase">অন্য শপ থেকে রিসিভ</span>
+          <span className="text-lg font-black text-emerald-600 dark:text-emerald-300 mt-0.5 block">
+            {stats.deliveredParcels} <span className="text-[10px] font-bold text-emerald-700/70">টি</span>
           </span>
-          <span className="text-[9px] font-extrabold text-rose-700 dark:text-rose-400">
+          <span className="text-[9px] font-black text-emerald-700 dark:text-emerald-400">
+            {stats.deliverySuccessRate} ডেলিভারি সাকসেস
+          </span>
+        </div>
+
+        {/* Returned Parcels from other shops */}
+        <div className="p-2.5 rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800">
+          <span className="text-[10px] font-extrabold text-rose-700 dark:text-rose-400 block uppercase">অন্য শপ থেকে রিটার্ন</span>
+          <span className="text-lg font-black text-rose-600 dark:text-rose-400 mt-0.5 block">
+            {stats.cancelledParcels} <span className="text-[10px] font-bold text-rose-700/70">টি</span>
+          </span>
+          <span className="text-[9px] font-black text-rose-700 dark:text-rose-400">
             {stats.returnRate} রিটার্ন রেট
           </span>
         </div>
 
       </div>
 
-      {/* Recommendation Banner */}
-      <div className="p-2.5 rounded-xl bg-white/90 dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 text-xs">
+      {/* Recommendation & Fraud Decision */}
+      <div className="p-2.5 rounded-xl bg-white/95 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-xs">
         <p className="font-extrabold text-zinc-800 dark:text-zinc-200 flex items-start gap-1.5">
-          <span className="font-black text-brand-orange">পরামর্শ:</span>
+          <span className="font-black text-brand-orange shrink-0">সিদ্ধান্ত:</span>
           <span>{recommendation}</span>
         </p>
       </div>
