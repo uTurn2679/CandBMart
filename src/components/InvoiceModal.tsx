@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { Printer, Download, Package, MapPin, Phone, Loader2, X } from "lucide-react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
@@ -13,6 +13,26 @@ interface InvoiceModalProps {
 export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) => {
   const invoiceRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
+  const [logoBase64, setLogoBase64] = useState<string>("/logo.jpg");
+
+  // Preload logo as base64 Data URI so html2canvas never encounters CORS taint issues
+  useEffect(() => {
+    fetch("/logo.jpg")
+      .then((res) => {
+        if (!res.ok) throw new Error("Logo fetch failed");
+        return res.blob();
+      })
+      .then((blob) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (typeof reader.result === "string") {
+            setLogoBase64(reader.result);
+          }
+        };
+        reader.readAsDataURL(blob);
+      })
+      .catch(() => {});
+  }, []);
 
   const handlePrint = () => {
     window.print();
@@ -22,50 +42,28 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
     try {
       setDownloading(true);
 
-      const identifier = order.orderNumber || order.id;
-
-      // 1. Direct Server PDF stream (100% reliable across all browsers & mobile devices)
-      const res = await fetch(`/api/orders/${identifier}/pdf`);
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.style.display = "none";
-        a.href = url;
-        const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
-        a.download = `Cash-Memo-${safeOrderNum}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => {
-          window.URL.revokeObjectURL(url);
-          document.body.removeChild(a);
-        }, 150);
-        return;
-      }
-      throw new Error(`Server returned status: ${res.status}`);
-    } catch (apiErr) {
-      console.warn("Server API PDF download failed, trying client fallback...", apiErr);
-
-      // 2. Client-side fallback with html2canvas (allowTaint: false)
-      try {
-        if (!invoiceRef.current) return;
+      // 1. Primary: Use client-side html2canvas to capture the exact rendered HTML
+      // This produces 100% pixel-perfect Bengali typography, vowel signs, and styling!
+      if (invoiceRef.current) {
         const canvas = await html2canvas(invoiceRef.current, {
-          scale: 2,
+          scale: 2, // 2x DPI for crisp text
           useCORS: true,
           allowTaint: false,
           backgroundColor: "#ffffff",
           logging: false,
+          scrollX: 0,
+          scrollY: 0,
         });
 
-        const imgData = canvas.toDataURL("image/jpeg", 0.98);
+        const imgData = canvas.toDataURL("image/jpeg", 0.95);
         const pdf = new jsPDF({
           orientation: "portrait",
           unit: "mm",
           format: "a4",
         });
 
-        const pdfWidth = pdf.internal.pageSize.getWidth();
-        const pdfHeight = pdf.internal.pageSize.getHeight();
+        const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
+        const pdfHeight = pdf.internal.pageSize.getHeight(); // 297mm
         const imgHeight = (canvas.height * pdfWidth) / canvas.width;
 
         if (imgHeight <= pdfHeight) {
@@ -85,11 +83,38 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
 
         const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
         pdf.save(`Cash-Memo-${safeOrderNum}.pdf`);
-      } catch (clientErr) {
-        console.error("Client PDF generation fallback failed:", clientErr);
-        // Fallback to browser print dialog
-        window.print();
+        return;
       }
+      throw new Error("Invoice ref not available");
+    } catch (clientErr) {
+      console.warn("Client-side canvas capture failed, trying server endpoint...", clientErr);
+
+      // 2. Server-side fallback via /api/orders/[id]/pdf
+      try {
+        const identifier = order.orderNumber || order.id;
+        const res = await fetch(`/api/orders/${identifier}/pdf`);
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.style.display = "none";
+          a.href = url;
+          const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
+          a.download = `Cash-Memo-${safeOrderNum}.pdf`;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+          }, 150);
+          return;
+        }
+      } catch (serverErr) {
+        console.error("Server PDF fallback failed:", serverErr);
+      }
+
+      // 3. Ultimate fallback: open print dialog
+      window.print();
     } finally {
       setDownloading(false);
     }
@@ -161,7 +186,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/logo.jpg"
+                src={logoBase64}
                 alt="Grihokathon"
                 className="w-14 h-14 object-contain rounded-xl border border-zinc-200"
               />
