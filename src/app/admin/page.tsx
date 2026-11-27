@@ -82,6 +82,9 @@ export default function AdminDashboard() {
   const [smtpUser, setSmtpUser] = useState("");
   const [smtpPass, setSmtpPass] = useState("");
   const [smtpFromEmail, setSmtpFromEmail] = useState("");
+  const [testEmailAddress, setTestEmailAddress] = useState("");
+  const [testEmailLoading, setTestEmailLoading] = useState(false);
+  const [testEmailResult, setTestEmailResult] = useState<{ success?: boolean; message?: string; error?: string } | null>(null);
   const [settingsError, setSettingsError] = useState("");
   const [settingsSuccess, setSettingsSuccess] = useState("");
 
@@ -411,6 +414,32 @@ export default function AdminDashboard() {
     } catch (e) {
       console.error("Failed to delete coupon", e);
       alert("Error deleting coupon");
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    if (!testEmailAddress) {
+      alert("টেস্ট ইমেইল পাঠানোর জন্য অনুগ্রহ করে একটি ইমেইল অ্যাড্রেস লিখুন।");
+      return;
+    }
+    setTestEmailLoading(true);
+    setTestEmailResult(null);
+    try {
+      const res = await fetch("/api/admin/test-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetEmail: testEmailAddress }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setTestEmailResult({ success: true, message: data.message });
+      } else {
+        setTestEmailResult({ success: false, error: data.error || "Failed to send test email" });
+      }
+    } catch (err: any) {
+      setTestEmailResult({ success: false, error: err.message || "Network error" });
+    } finally {
+      setTestEmailLoading(false);
     }
   };
 
@@ -1956,6 +1985,33 @@ export default function AdminDashboard() {
                           className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
                         />
                         <p className="text-[10px] text-zinc-400 mt-1">গ্রাহকের কাছে ইনভয়েস ও অর্ডারের পূর্ণ বিবরণ এই ইমেইল আইডি থেকে প্রেরিত হবে।</p>
+                      </div>
+
+                      <div className="pt-3 border-t border-zinc-200/70 dark:border-zinc-800">
+                        <label className="block text-[10px] font-bold text-zinc-600 dark:text-zinc-300 mb-1">কনফিগারেশন টেস্ট করুন (Send Test Email)</label>
+                        <div className="flex gap-2">
+                          <input
+                            type="email"
+                            value={testEmailAddress}
+                            onChange={(e) => setTestEmailAddress(e.target.value)}
+                            placeholder="আপনার ইমেইল দিন (e.g. yourname@gmail.com)"
+                            className="flex-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 text-xs outline-none focus:border-brand-orange transition"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleSendTestEmail}
+                            disabled={testEmailLoading}
+                            className="bg-brand-dark hover:bg-zinc-800 text-white font-bold px-4 py-2 rounded-xl text-xs whitespace-nowrap transition disabled:opacity-50"
+                          >
+                            {testEmailLoading ? "পাঠানো হচ্ছে..." : "টেস্ট ইমেইল পাঠান"}
+                          </button>
+                        </div>
+                        {testEmailResult?.success && (
+                          <p className="text-[11px] font-bold text-emerald-600 mt-1.5">✓ {testEmailResult.message}</p>
+                        )}
+                        {testEmailResult?.error && (
+                          <p className="text-[11px] font-bold text-rose-500 mt-1.5">✕ {testEmailResult.error}</p>
+                        )}
                       </div>
                     </div>
                   )}
