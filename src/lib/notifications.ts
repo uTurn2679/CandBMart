@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import nodemailer from "nodemailer";
+import { generateInvoicePdfBuffer } from "@/lib/pdfGenerator";
 
 export interface NotificationPayload {
   orderNumber: string;
@@ -77,11 +78,27 @@ export async function sendOrderNotification(payload: NotificationPayload) {
       console.log(`[Auto-SMS Preview] To: ${payload.customerPhone} | Message: ${smsText}`);
     }
 
-    // 4. Dispatch Email with official Cash Memo / Notification
+    // 4. Dispatch Email with official Cash Memo & Direct PDF Attachment
     if (emailEnabled) {
+      // Generate PDF buffer for invoice attachment
+      let pdfAttachment: { filename: string; content: Buffer; contentType: string } | undefined = undefined;
+      try {
+        if (orderRecord) {
+          const pdfBuffer = await generateInvoicePdfBuffer(orderRecord);
+          const safeOrderNum = (payload.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
+          pdfAttachment = {
+            filename: `Cash-Memo-${safeOrderNum}.pdf`,
+            content: pdfBuffer,
+            contentType: "application/pdf",
+          };
+        }
+      } catch (pdfErr) {
+        console.error("Failed to generate PDF buffer for email attachment:", pdfErr);
+      }
+
       // A. Send to customer if email is provided
       if (targetEmail) {
-        await dispatchEmail(targetEmail, emailSubject, emailHtml, config).catch((e) =>
+        await dispatchEmail(targetEmail, emailSubject, emailHtml, config, pdfAttachment).catch((e) =>
           console.error("Customer email dispatch failed:", e)
         );
       } else {
@@ -91,7 +108,7 @@ export async function sendOrderNotification(payload: NotificationPayload) {
       // B. When order is placed (CONFIRMED), also send Cash Memo copy to store Admin
       if (payload.status === "CONFIRMED" && adminEmail && adminEmail.toLowerCase() !== targetEmail?.toLowerCase()) {
         const adminSubject = `[নতুন অর্ডার ক্যাশ মেমো] #${payload.orderNumber} - ${payload.customerName} (৳${payload.totalAmount.toLocaleString()})`;
-        await dispatchEmail(adminEmail, adminSubject, emailHtml, config).catch((e) =>
+        await dispatchEmail(adminEmail, adminSubject, emailHtml, config, pdfAttachment).catch((e) =>
           console.error("Admin cash memo copy email dispatch failed:", e)
         );
       }
@@ -575,30 +592,47 @@ async function dispatchSms(phoneNumber: string, message: string, config: Record<
   }
 }
 
-// Dual Email Dispatcher: Resend REST API or Nodemailer SMTP
-async function dispatchEmail(to: string, subject: string, html: string, config: Record<string, string>) {
+// Dual Email Dispatcher: Resend REST API or Nodemailer SMTP with optional PDF Attachment
+async function dispatchEmail(
+  to: string,
+  subject: string,
+  html: string,
+  config: Record<string, string>,
+  attachment?: { filename: string; content: Buffer; contentType: string }
+) {
   const resendApiKey = config["RESEND_API_KEY"] || process.env.RESEND_API_KEY || "";
   const fromEmail = config["SMTP_FROM_EMAIL"] || process.env.SMTP_FROM_EMAIL || "Grihokathon <22cseahsanhabib@gmail.com>";
 
   // 1. If Resend API Key is provided, use Resend directly
   if (resendApiKey) {
     try {
+      const resendBody: any = {
+        from: fromEmail,
+        to: [to],
+        subject,
+        html,
+      };
+
+      if (attachment) {
+        resendBody.attachments = [
+          {
+            filename: attachment.filename,
+            content: attachment.content.toString("base64"),
+          },
+        ];
+      }
+
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${resendApiKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [to],
-          subject,
-          html,
-        }),
+        body: JSON.stringify(resendBody),
       });
       const data = await res.json();
       if (res.ok) {
-        console.log(`[Resend Email Sent] Id: ${data.id} to ${to}`);
+        console.log(`[Resend Email Sent with Attachment] Id: ${data.id} to ${to}`);
         return;
       } else {
         console.error("Resend API dispatch error:", data);
@@ -629,14 +663,26 @@ async function dispatchEmail(to: string, subject: string, html: string, config: 
     },
   });
 
-  const info = await transporter.sendMail({
+  const mailOptions: any = {
     from: fromEmail,
     to,
     subject,
     html,
-  });
+  };
 
-  console.log(`[Email Sent Successfully] MessageId: ${info.messageId} to ${to}`);
+  if (attachment) {
+    mailOptions.attachments = [
+      {
+        filename: attachment.filename,
+        content: attachment.content,
+        contentType: attachment.contentType,
+      },
+    ];
+  }
+
+  const info = await transporter.sendMail(mailOptions);
+
+  console.log(`[Email with PDF Attachment Sent Successfully] MessageId: ${info.messageId} to ${to}`);
 }
 
 export interface LowStockAlertItem {

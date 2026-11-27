@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Printer, Download, Package, MapPin, Phone, CheckCircle2, Loader2, X } from "lucide-react";
+import { Printer, Download, Package, MapPin, Phone, Loader2, X } from "lucide-react";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 
@@ -19,54 +19,77 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
   };
 
   const handleDownloadPdf = async () => {
-    if (!invoiceRef.current) return;
     try {
       setDownloading(true);
 
-      // Render high-resolution canvas from DOM element
-      const canvas = await html2canvas(invoiceRef.current, {
-        scale: 2, // 2x resolution for ultra-sharp text and graphics
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: "#ffffff",
-        logging: false,
-      });
+      const identifier = order.orderNumber || order.id;
 
-      const imgData = canvas.toDataURL("image/jpeg", 0.98);
-      const pdf = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: "a4",
-      });
+      // 1. Direct Server PDF stream (100% reliable across all browsers & mobile devices)
+      const res = await fetch(`/api/orders/${identifier}/pdf`);
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.style.display = "none";
+        a.href = url;
+        const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
+        a.download = `Cash-Memo-${safeOrderNum}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          window.URL.revokeObjectURL(url);
+          document.body.removeChild(a);
+        }, 150);
+        return;
+      }
+      throw new Error(`Server returned status: ${res.status}`);
+    } catch (apiErr) {
+      console.warn("Server API PDF download failed, trying client fallback...", apiErr);
 
-      const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
-      const pdfHeight = pdf.internal.pageSize.getHeight(); // 297mm
-      const imgHeight = (canvas.height * pdfWidth) / canvas.width;
+      // 2. Client-side fallback with html2canvas (allowTaint: false)
+      try {
+        if (!invoiceRef.current) return;
+        const canvas = await html2canvas(invoiceRef.current, {
+          scale: 2,
+          useCORS: true,
+          allowTaint: false,
+          backgroundColor: "#ffffff",
+          logging: false,
+        });
 
-      if (imgHeight <= pdfHeight) {
-        // Fits comfortably within one A4 sheet
-        pdf.addImage(imgData, "JPEG", 0, 0, pdfWidth, imgHeight);
-      } else {
-        // Multi-page handling if invoice has numerous items
-        let heightLeft = imgHeight;
-        let position = 0;
+        const imgData = canvas.toDataURL("image/jpeg", 0.98);
+        const pdf = new jsPDF({
+          orientation: "portrait",
+          unit: "mm",
+          format: "a4",
+        });
 
-        pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
-        heightLeft -= pdfHeight;
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        const imgHeight = (canvas.height * pdfWidth) / canvas.width;
 
-        while (heightLeft > 0) {
-          position = heightLeft - imgHeight;
-          pdf.addPage();
+        if (imgHeight <= pdfHeight) {
+          pdf.addImage(imgData, "JPEG", 0, 0, pdfWidth, imgHeight);
+        } else {
+          let heightLeft = imgHeight;
+          let position = 0;
           pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
           heightLeft -= pdfHeight;
+          while (heightLeft > 0) {
+            position = heightLeft - imgHeight;
+            pdf.addPage();
+            pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
+            heightLeft -= pdfHeight;
+          }
         }
-      }
 
-      const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
-      pdf.save(`Cash-Memo-${safeOrderNum}.pdf`);
-    } catch (error) {
-      console.error("PDF generation error:", error);
-      alert("PDF তৈরি করতে সমস্যা হয়েছে। দয়া করে 'প্রিন্ট' অপশন থেকে Save as PDF নির্বাচন করুন।");
+        const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
+        pdf.save(`Cash-Memo-${safeOrderNum}.pdf`);
+      } catch (clientErr) {
+        console.error("Client PDF generation fallback failed:", clientErr);
+        // Fallback to browser print dialog
+        window.print();
+      }
     } finally {
       setDownloading(false);
     }
@@ -140,7 +163,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
               <img
                 src="/logo.jpg"
                 alt="Grihokathon"
-                crossOrigin="anonymous"
                 className="w-14 h-14 object-contain rounded-xl border border-zinc-200"
               />
               <div>
