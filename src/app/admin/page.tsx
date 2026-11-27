@@ -202,23 +202,25 @@ export default function AdminDashboard() {
     if (!authLoading) {
       if (!user) {
         router.push("/signin");
-      } else if (user.role === "MODERATOR") {
-        router.push("/moderator");
-      } else if (user.role !== "ADMIN") {
+      } else if (user.role !== "ADMIN" && user.role !== "MODERATOR") {
         router.push("/");
+      } else if (user.role === "MODERATOR" && activeTab === "ANALYTICS") {
+        setActiveTab("ORDERS");
       }
     }
-  }, [user, authLoading, router]);
+  }, [user, authLoading, router, activeTab]);
 
   // Load Data
   useEffect(() => {
-    if (user && user.role === "ADMIN") {
+    if (user && (user.role === "ADMIN" || user.role === "MODERATOR")) {
       loadOrders();
       loadCoupons();
-      loadSettings();
       loadAdminProducts();
       loadCategories();
-      loadAllReviews();
+      if (user.role === "ADMIN") {
+        loadSettings();
+        loadAllReviews();
+      }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
@@ -806,18 +808,21 @@ export default function AdminDashboard() {
     }
   };
 
-  if (authLoading || !user || user.role !== "ADMIN") {
+  if (authLoading || !user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
     return (
       <div className="flex flex-col min-h-screen bg-zinc-950 text-white">
         <div className="flex-1 flex items-center justify-center">
           <div className="flex flex-col items-center gap-3">
             <div className="w-10 h-10 border-4 border-brand-orange border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs font-bold text-zinc-400">Authenticating admin session...</p>
+            <p className="text-xs font-bold text-zinc-400">Authenticating session...</p>
           </div>
         </div>
       </div>
     );
   }
+
+  const isAdmin = user.role === "ADMIN";
+  const isModerator = user.role === "MODERATOR";
 
   const currentThreshold = parseInt(lowStockThreshold, 10) || 5;
   const lowStockProductsList = adminProducts.filter((p) => p.stockQuantity <= currentThreshold);
@@ -929,18 +934,22 @@ export default function AdminDashboard() {
 
         {/* Navigation tabs */}
         <div className="flex gap-2 border-b border-zinc-200 dark:border-zinc-800 overflow-x-auto scrollbar-none shrink-0 pb-2">
-          <button
-            onClick={() => setActiveTab("ANALYTICS")}
-            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
-              activeTab === "ANALYTICS"
-                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
-            }`}
-          >
-            <TrendingUp size={16} />
-            <span>ড্যাশবোর্ড ও সেলস রিপোর্ট (Dashboard)</span>
-          </button>
+          {/* Dashboard Analytics (Admin Only) */}
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab("ANALYTICS")}
+              className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+                activeTab === "ANALYTICS"
+                  ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                  : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+              }`}
+            >
+              <TrendingUp size={16} />
+              <span>ড্যাশবোর্ড ও সেলস রিপোর্ট (Dashboard)</span>
+            </button>
+          )}
 
+          {/* Orders (Both Admin & Moderator) */}
           <button
             onClick={() => setActiveTab("ORDERS")}
             className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
@@ -958,30 +967,37 @@ export default function AdminDashboard() {
             )}
           </button>
 
-          <button
-            onClick={() => setActiveTab("MODERATORS")}
-            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
-              activeTab === "MODERATORS"
-                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
-            }`}
-          >
-            <UserCheck size={16} />
-            <span>মডারেটর ট্র্যাকিং (Moderator Track)</span>
-          </button>
+          {/* Moderator Track (Admin Only) */}
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab("MODERATORS")}
+              className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+                activeTab === "MODERATORS"
+                  ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                  : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+              }`}
+            >
+              <UserCheck size={16} />
+              <span>মডারেটর ট্র্যাকিং (Moderator Track)</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setActiveTab("CUSTOMERS")}
-            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
-              activeTab === "CUSTOMERS"
-                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
-            }`}
-          >
-            <Users size={16} />
-            <span>কাস্টমার ইনফরমেশন (Customers)</span>
-          </button>
+          {/* Customers Management (Admin Only) */}
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab("CUSTOMERS")}
+              className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+                activeTab === "CUSTOMERS"
+                  ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                  : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+              }`}
+            >
+              <Users size={16} />
+              <span>কাস্টমার ইনফরমেশন (Customers)</span>
+            </button>
+          )}
 
+          {/* Products (Both Admin & Moderator) */}
           <button
             onClick={() => setActiveTab("PRODUCTS")}
             className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
@@ -999,6 +1015,7 @@ export default function AdminDashboard() {
             )}
           </button>
 
+          {/* Coupons (Both Admin & Moderator) */}
           <button
             onClick={() => setActiveTab("COUPONS")}
             className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
@@ -1011,41 +1028,47 @@ export default function AdminDashboard() {
             <span>কুপন ও ছাড় (Coupons)</span>
           </button>
 
-          <button
-            onClick={() => {
-              setActiveTab("REVIEWS");
-              loadAllReviews();
-            }}
-            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
-              activeTab === "REVIEWS"
-                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
-            }`}
-          >
-            <Star size={16} />
-            <span>রিভিউ ও রেটিং (Reviews)</span>
-            {allReviews.length > 0 && (
-              <span className="bg-amber-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black">
-                {allReviews.length}
-              </span>
-            )}
-          </button>
+          {/* Reviews (Admin Only) */}
+          {isAdmin && (
+            <button
+              onClick={() => {
+                setActiveTab("REVIEWS");
+                loadAllReviews();
+              }}
+              className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+                activeTab === "REVIEWS"
+                  ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                  : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+              }`}
+            >
+              <Star size={16} />
+              <span>রিভিউ ও রেটিং (Reviews)</span>
+              {allReviews.length > 0 && (
+                <span className="bg-amber-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black">
+                  {allReviews.length}
+                </span>
+              )}
+            </button>
+          )}
 
-          <button
-            onClick={() => setActiveTab("SETTINGS")}
-            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
-              activeTab === "SETTINGS"
-                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
-            }`}
-          >
-            <Settings size={16} />
-            <span>সিস্টেম ও নোটিফিকেশন (Settings)</span>
-          </button>
+          {/* Settings (Admin Only) */}
+          {isAdmin && (
+            <button
+              onClick={() => setActiveTab("SETTINGS")}
+              className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+                activeTab === "SETTINGS"
+                  ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                  : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+              }`}
+            >
+              <Settings size={16} />
+              <span>সিস্টেম ও নোটিফিকেশন (Settings)</span>
+            </button>
+          )}
         </div>
 
         {/* ================================== TAB 0: ANALYTICS & PROFIT ================================== */}
-        {activeTab === "ANALYTICS" && (
+        {isAdmin && activeTab === "ANALYTICS" && (
           <AnalyticsDashboard onOpenModerators={() => setActiveTab("MODERATORS")} />
         )}
 
@@ -1222,14 +1245,16 @@ export default function AdminDashboard() {
                               <Eye size={12} />
                               <span>Manage</span>
                             </button>
-                            <button
-                              onClick={() => handleDeleteOrder(o.id)}
-                              className="inline-flex items-center gap-0.5 bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 px-3 rounded-lg text-[10px] font-bold transition"
-                              title="Delete Order"
-                            >
-                              <Trash2 size={12} />
-                              <span>Delete</span>
-                            </button>
+                            {isAdmin && (
+                              <button
+                                onClick={() => handleDeleteOrder(o.id)}
+                                className="inline-flex items-center gap-0.5 bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 px-3 rounded-lg text-[10px] font-bold transition"
+                                title="Delete Order"
+                              >
+                                <Trash2 size={12} />
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1437,7 +1462,7 @@ export default function AdminDashboard() {
         )}
 
         {/* ================================== TAB 1.5: CUSTOMERS MANAGEMENT ================================== */}
-        {activeTab === "CUSTOMERS" && (
+        {isAdmin && activeTab === "CUSTOMERS" && (
           <CustomersManagement
             onSelectOrder={() => {
               setActiveTab("ORDERS");
@@ -1655,14 +1680,16 @@ export default function AdminDashboard() {
                               <Edit size={10} />
                               <span>Edit</span>
                             </button>
-                            <button
-                              onClick={() => handleDeleteProduct(p.id)}
-                              className="inline-flex items-center gap-0.5 bg-rose-50 hover:bg-rose-100 text-rose-600 p-1 px-2.5 rounded-lg text-[9px] font-extrabold transition"
-                              title="Delete Product"
-                            >
-                              <Trash2 size={10} />
-                              <span>Delete</span>
-                            </button>
+                            {isAdmin && (
+                              <button
+                                onClick={() => handleDeleteProduct(p.id)}
+                                className="inline-flex items-center gap-0.5 bg-rose-50 hover:bg-rose-100 text-rose-600 p-1 px-2.5 rounded-lg text-[9px] font-extrabold transition"
+                                title="Delete Product"
+                              >
+                                <Trash2 size={10} />
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -2240,7 +2267,7 @@ export default function AdminDashboard() {
         )}
 
         {/* ================================== TAB 4: SYSTEM SETTINGS ================================== */}
-        {activeTab === "SETTINGS" && (
+        {isAdmin && activeTab === "SETTINGS" && (
           <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-900 rounded-3xl p-6 shadow-xs max-w-2xl">
             <div className="border-b border-zinc-155 dark:border-zinc-845 pb-4 mb-6">
               <h2 className="text-sm font-extrabold text-zinc-805 dark:text-zinc-200">Reconfigure Shipping Variables</h2>
@@ -2741,7 +2768,7 @@ export default function AdminDashboard() {
         )}
 
         {/* ================================== TAB 6: REVIEWS MANAGEMENT ================================== */}
-        {activeTab === "REVIEWS" && (
+        {isAdmin && activeTab === "REVIEWS" && (
           <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-6 shadow-xs space-y-6">
             
             {/* Header & Filter Controls */}
@@ -2916,7 +2943,7 @@ export default function AdminDashboard() {
         )}
 
         {/* ================================== TAB 7: MODERATOR TRACKING ================================== */}
-        {activeTab === "MODERATORS" && <ModeratorTracking />}
+        {isAdmin && activeTab === "MODERATORS" && <ModeratorTracking />}
 
         {/* Quick Restock Modal */}
         {quickRestockProduct && (

@@ -32,10 +32,8 @@ export default function SignInPage() {
 
   useEffect(() => {
     if (user) {
-      if (user.role === "ADMIN") {
+      if (user.role === "ADMIN" || user.role === "MODERATOR") {
         router.push("/admin");
-      } else if (user.role === "MODERATOR") {
-        router.push("/moderator");
       } else {
         router.push("/");
       }
@@ -63,10 +61,8 @@ export default function SignInPage() {
         setSuccessMsg("লগইন সফল হয়েছে! ড্যাশবোর্ডে নিয়ে যাওয়া হচ্ছে...");
         await refreshUser();
         setTimeout(() => {
-          if (data.user?.role === "ADMIN") {
+          if (data.user?.role === "ADMIN" || data.user?.role === "MODERATOR") {
             router.push("/admin");
-          } else if (data.user?.role === "MODERATOR") {
-            router.push("/moderator");
           } else {
             router.push("/");
           }

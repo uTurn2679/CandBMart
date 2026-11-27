@@ -45,7 +45,7 @@ export default function AdminTopBar({
               <div className="flex items-center gap-2">
                 <span className="font-black text-base tracking-tight text-white">GRIHOKATHON</span>
                 <span className="bg-brand-orange/20 text-brand-orange text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-brand-orange/30">
-                  Admin Console
+                  {user?.role === "MODERATOR" ? "Moderator Panel" : "Admin Console"}
                 </span>
               </div>
               <p className="text-[10px] text-zinc-400 font-semibold leading-none mt-0.5">
@@ -88,8 +88,8 @@ export default function AdminTopBar({
             </button>
           )}
 
-          {/* Moderator Track Quick Button */}
-          {onOpenModerators && (
+          {/* Moderator Track Quick Button (Admin Only) */}
+          {onOpenModerators && user?.role === "ADMIN" && (
             <button
               type="button"
               onClick={onOpenModerators}
@@ -122,7 +122,9 @@ export default function AdminTopBar({
               <p className="font-extrabold text-white text-[11px] leading-tight truncate max-w-[150px]">
                 {user?.name || user?.email || user?.phone_number || "Administrator"}
               </p>
-              <p className="text-[9px] text-brand-orange font-bold uppercase">Super Admin</p>
+              <p className="text-[9px] text-brand-orange font-bold uppercase">
+                {user?.role === "MODERATOR" ? "Staff Moderator" : "Super Admin"}
+              </p>
             </div>
 
             {/* Logout Button */}
