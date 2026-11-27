@@ -846,8 +846,8 @@ export default function AdminDashboard() {
         {/* Dashboard Title banner */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-zinc-150 dark:border-zinc-850 pb-4">
           <div>
-            <h1 className="text-2xl font-black text-zinc-905 dark:text-white flex items-center gap-3">
-              Admin Operations Console
+            <h1 className="text-xl sm:text-2xl font-black text-zinc-905 dark:text-white flex items-center gap-3">
+              {isAdmin ? "Admin Operations Console" : "মডারেটর কন্ট্রোল প্যানেল (Moderator Panel)"}
               
               {/* Notification & Alert Badges */}
               <div className="flex items-center gap-2">
@@ -881,7 +881,11 @@ export default function AdminDashboard() {
                 )}
               </div>
             </h1>
-            <p className="text-xs text-zinc-400 mt-1 font-semibold">Manage orders, catalog uploads, coupons, shipping, and automated notifications</p>
+            <p className="text-xs text-zinc-400 mt-1 font-semibold">
+              {isAdmin
+                ? "Manage orders, catalog uploads, coupons, shipping, and automated notifications"
+                : "অর্ডার কনফার্মেশন, প্রোডাক্ট ম্যানেজমেন্ট ও কুপন নিয়ন্ত্রণ পোর্টাল"}
+            </p>
           </div>
           
           {/* Quick Stats overview */}

@@ -16,7 +16,8 @@ import {
   Sparkles,
   ArrowRight,
   TrendingUp,
-  Tag
+  Tag,
+  UserCheck
 } from "lucide-react";
 import CartDrawer from "./CartDrawer";
 import { ProductCard, ProductType } from "./ProductCard";
@@ -375,14 +376,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* User Sessions */}
             {user ? (
               <div className="flex items-center gap-2">
-                {user.role === "ADMIN" && (
+                {(user.role === "ADMIN" || user.role === "MODERATOR") && (
                   <Link
                     href="/admin"
-                    className="flex flex-col items-center cursor-pointer text-zinc-650 dark:text-zinc-355 hover:text-brand-orange transition"
-                    title="Admin Dashboard"
+                    className="flex flex-col items-center cursor-pointer text-brand-orange hover:text-brand-orange/80 transition relative"
+                    title={user.role === "MODERATOR" ? "মডারেটর ড্যাশবোর্ড" : "এডমিন ড্যাশবোর্ড"}
                   >
-                    <LayoutDashboard size={20} className="stroke-[1.8]" />
-                    <span className="hidden sm:inline text-[10px] font-bold mt-1">Dashboard</span>
+                    <div className="relative">
+                      <LayoutDashboard size={20} className="stroke-[2.2]" />
+                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+                    </div>
+                    <span className="text-[10px] font-extrabold mt-1 text-brand-orange whitespace-nowrap">
+                      {user.role === "MODERATOR" ? "মডারেটর" : "ড্যাশবোর্ড"}
+                    </span>
                   </Link>
                 )}
                 <button
@@ -550,14 +556,31 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 Checkout
               </Link>
-              {user && user.role === "ADMIN" && (
+              {user && (user.role === "ADMIN" || user.role === "MODERATOR") && (
                 <Link
                   href="/admin"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2 text-brand-orange hover:bg-zinc-55 dark:hover:bg-zinc-900 rounded-xl transition flex items-center gap-1.5"
+                  className="px-3.5 py-2.5 bg-brand-orange/10 text-brand-orange hover:bg-brand-orange/20 rounded-xl transition flex items-center justify-between font-bold text-xs border border-brand-orange/20"
                 >
-                  <LayoutDashboard size={16} />
-                  <span>Admin Dashboard</span>
+                  <div className="flex items-center gap-2">
+                    <LayoutDashboard size={18} />
+                    <span>
+                      {user.role === "MODERATOR" ? "মডারেটর ড্যাশবোর্ড (Moderator Panel)" : "এডমিন ড্যাশবোর্ড (Admin Dashboard)"}
+                    </span>
+                  </div>
+                  <span className="text-[10px] bg-brand-orange text-white px-2 py-0.5 rounded-full font-black">
+                    {user.role === "MODERATOR" ? "Moderator" : "Admin"}
+                  </span>
+                </Link>
+              )}
+              {!user && (
+                <Link
+                  href="/signin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-3 py-2 text-zinc-600 dark:text-zinc-400 hover:text-brand-orange hover:bg-zinc-50 dark:hover:bg-zinc-900 rounded-xl transition flex items-center gap-2 text-xs font-semibold"
+                >
+                  <UserCheck size={16} className="text-brand-orange" />
+                  <span>মডারেটর / স্টাফ লগইন</span>
                 </Link>
               )}
             </div>

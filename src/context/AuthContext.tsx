@@ -137,6 +137,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIdentifier("");
         setOtpCode("");
         setOtpSent(false);
+        if (data.user?.role === "ADMIN" || data.user?.role === "MODERATOR") {
+          window.location.href = "/admin";
+        }
       } else {
         setErrorMsg(data.error || "Invalid OTP code.");
       }
@@ -231,6 +234,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setShowAuthModal(false);
         setIdentifier("");
         setPassword("");
+        if (data.user?.role === "ADMIN" || data.user?.role === "MODERATOR") {
+          window.location.href = "/admin";
+        }
       } else {
         setErrorMsg(data.error || "Invalid login credentials.");
       }

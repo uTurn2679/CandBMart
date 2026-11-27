@@ -44,11 +44,11 @@ export default function AdminTopBar({
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-black text-base tracking-tight text-white">GRIHOKATHON</span>
-                <span className="bg-brand-orange/20 text-brand-orange text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-brand-orange/30">
-                  {user?.role === "MODERATOR" ? "Moderator Panel" : "Admin Console"}
+                <span className="bg-brand-orange/20 text-brand-orange text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-brand-orange/30 whitespace-nowrap">
+                  {user?.role === "MODERATOR" ? "মডারেটর প্যানেল" : "Admin Console"}
                 </span>
               </div>
-              <p className="text-[10px] text-zinc-400 font-semibold leading-none mt-0.5">
+              <p className="hidden sm:block text-[10px] text-zinc-400 font-semibold leading-none mt-0.5">
                 অপারেশন্স, সেলস ও ইনভেন্টরি কন্ট্রোল পোর্টাল
               </p>
             </div>
