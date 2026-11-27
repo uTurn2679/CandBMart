@@ -166,18 +166,19 @@ function generateTemplates(payload: NotificationPayload, order: any | null) {
 
   // Generate minimalist items list
   const itemsHtml = (order?.items || [])
-    .map(
-      (item: any) => `
+    .map((item: any) => {
+      const price = Number(item.totalPrice ?? (item.unitPrice ? item.unitPrice * item.quantity : 0)) || 0;
+      return `
         <tr>
           <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #1e293b;">
             <div style="font-weight: 600;">${item.productName || item.product?.name || "Product"}</div>
             ${item.variantName ? `<div style="font-size: 11px; color: #64748b; margin-top: 2px;">${item.variantName}</div>` : ""}
           </td>
-          <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #64748b; text-align: center;">×${item.quantity}</td>
-          <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 700; color: #0f172a; text-align: right;">৳${(Number(item.price) * item.quantity).toLocaleString()}</td>
+          <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #64748b; text-align: center;">×${item.quantity || 1}</td>
+          <td style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 700; color: #0f172a; text-align: right;">৳${price.toLocaleString()}</td>
         </tr>
-      `
-    )
+      `;
+    })
     .join("");
 
   const emailHtml = `
@@ -228,14 +229,14 @@ function generateTemplates(payload: NotificationPayload, order: any | null) {
             <table style="width: 100%; font-size: 12px; border-collapse: collapse;">
               <tr>
                 <td style="padding: 3px 0; color: #64748b;">সাবটোটাল:</td>
-                <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #0f172a;">৳${Number(order?.subtotalAmount || totalAmount).toLocaleString()}</td>
+                <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #0f172a;">৳${(Number(order?.subtotalAmount) || (Number(totalAmount) - (Number(order?.deliveryCharge) || 0)) || 0).toLocaleString()}</td>
               </tr>
               <tr>
                 <td style="padding: 3px 0; color: #64748b;">ডেলিভারি চার্জ:</td>
-                <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #0f172a;">৳${Number(order?.deliveryCharge || 0).toLocaleString()}</td>
+                <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #0f172a;">৳${(Number(order?.deliveryCharge) || 0).toLocaleString()}</td>
               </tr>
               ${
-                order?.discountAmount > 0
+                Number(order?.discountAmount) > 0
                   ? `
               <tr>
                 <td style="padding: 3px 0; color: #16a34a;">কুপন ছাড়:</td>
@@ -246,7 +247,7 @@ function generateTemplates(payload: NotificationPayload, order: any | null) {
               }
               <tr style="border-top: 1px solid #e2e8f0;">
                 <td style="padding: 8px 0 2px 0; font-size: 13px; font-weight: 800; color: #0f172a;">সর্বমোট:</td>
-                <td style="padding: 8px 0 2px 0; font-size: 15px; font-weight: 900; color: #f48721; text-align: right;">৳${totalAmount.toLocaleString()}</td>
+                <td style="padding: 8px 0 2px 0; font-size: 15px; font-weight: 900; color: #f48721; text-align: right;">৳${(Number(totalAmount) || Number(order?.totalAmount) || 0).toLocaleString()}</td>
               </tr>
             </table>
           </div>
