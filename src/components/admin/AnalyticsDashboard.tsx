@@ -8,8 +8,6 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
-  ArrowUpRight,
-  ArrowDownRight,
   MapPin,
   Award,
   Target,
@@ -17,36 +15,69 @@ import {
   Download,
   FileSpreadsheet,
   Calendar,
+  Settings2,
+  PieChart,
+  Users,
+  Megaphone,
+  Percent,
+  Truck,
+  Check,
+  Briefcase,
+  AlertCircle,
 } from "lucide-react";
 
-interface AnalyticsData {
-  salesOverview: {
-    todayRevenue: number;
-    todayOrdersCount: number;
-    monthRevenue: number;
-    monthOrdersCount: number;
-    totalRevenue: number;
-    totalOrdersCount: number;
-    pendingCount: number;
-    processingCount: number;
-    shippedCount: number;
-    deliveredCount: number;
-    cancelledCount: number;
-    averageOrderValue: number;
-    cancellationRate: string;
-    deliverySuccessRate: string;
-    dailyTrend: Array<{ label: string; revenue: number; orders: number }>;
-  };
-  netProfitCalculator: {
-    grossRevenue: number;
-    totalCogs: number;
-    totalDeliveryExpense: number;
-    marketingCostMonthly: number;
-    returnLosses: number;
-    netProfit: number;
-    profitMargin: string;
-    defaultBuyingCostPercent: number;
-    returnLossPerOrder: number;
+export type TimeSegmentKey = "daily" | "weekly" | "monthly" | "yearly";
+
+export interface SegmentChartItem {
+  label: string;
+  count?: number;
+  amount?: number;
+  percent: number;
+  color: string;
+}
+
+export interface SegmentData {
+  key: TimeSegmentKey;
+  label: string;
+  periodDescription: string;
+  ordersCount: number;
+  deliveredCount: number;
+  returnedCount: number;
+  pendingCount: number;
+  deliverySuccessRate: string;
+  returnRate: string;
+  grossRevenue: number;
+  cogs: number;
+  deliveryExpense: number;
+  returnLoss: number;
+  courierAndReturnLoss: number;
+  marketingCost: number;
+  employeeFees: number;
+  otherCost: number;
+  totalCost: number;
+  netProfit: number;
+  profitMargin: string;
+  isProfit: boolean;
+  orderPipelineChart: SegmentChartItem[];
+  costBreakdownChart: SegmentChartItem[];
+  financialRatioChart: SegmentChartItem[];
+}
+
+export interface ExpenseSettings {
+  marketingCostMonthly: number;
+  employeeFeesMonthly: number;
+  otherCostsMonthly: number;
+  defaultBuyingCostPercent: number;
+  returnLossPerOrder: number;
+}
+
+export interface AnalyticsData {
+  settings: ExpenseSettings;
+  segments: {
+    daily: SegmentData;
+    weekly: SegmentData;
+    monthly: SegmentData;
+    yearly: SegmentData;
   };
   topPerforming: {
     topProducts: Array<{ id: string; name: string; image: string; quantity: number; revenue: number }>;
@@ -69,11 +100,131 @@ interface AnalyticsData {
   };
 }
 
+// Reusable Pure SVG Donut / Pie Chart Component
+function SvgDonutChart({
+  items,
+  centerTitle,
+  centerSubtitle,
+  valuePrefix = "",
+  valueSuffix = "",
+}: {
+  items: SegmentChartItem[];
+  centerTitle: string;
+  centerSubtitle: string;
+  valuePrefix?: string;
+  valueSuffix?: string;
+}) {
+  const radius = 42;
+  const strokeWidth = 18;
+  const circumference = 2 * Math.PI * radius;
+
+  // Total percentage check
+  const totalValue = items.reduce((acc, item) => acc + (item.amount ?? item.count ?? 0), 0);
+
+  let accumulatedPercent = 0;
+
+  return (
+    <div className="flex flex-col sm:flex-row items-center gap-6 bg-white dark:bg-zinc-900/60 p-5 rounded-3xl border border-zinc-100 dark:border-zinc-800 shadow-xs">
+      {/* SVG Donut Circle */}
+      <div className="relative shrink-0 w-36 h-36 flex items-center justify-center">
+        <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+          {/* Base Empty Circle */}
+          <circle
+            cx="60"
+            cy="60"
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={strokeWidth}
+            className="text-zinc-100 dark:text-zinc-800"
+          />
+          {totalValue > 0 &&
+            items.map((item, idx) => {
+              if (item.percent <= 0) return null;
+              const dash = (item.percent / 100) * circumference;
+              const offset = -((accumulatedPercent / 100) * circumference);
+              accumulatedPercent += item.percent;
+
+              return (
+                <circle
+                  key={idx}
+                  cx="60"
+                  cy="60"
+                  r={radius}
+                  fill="none"
+                  stroke={item.color}
+                  strokeWidth={strokeWidth}
+                  strokeDasharray={`${dash} ${circumference}`}
+                  strokeDashoffset={offset}
+                  strokeLinecap="round"
+                  className="transition-all duration-500 hover:opacity-80"
+                />
+              );
+            })}
+        </svg>
+
+        {/* Center Text inside Donut Hole */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-1">
+          <span className="text-xs font-black text-zinc-900 dark:text-white leading-tight">
+            {centerTitle}
+          </span>
+          <span className="text-[10px] text-zinc-400 font-semibold leading-tight mt-0.5">
+            {centerSubtitle}
+          </span>
+        </div>
+      </div>
+
+      {/* Legend & Breakdown List */}
+      <div className="flex-1 w-full space-y-2.5">
+        {items.map((item, idx) => {
+          const rawVal = item.amount ?? item.count ?? 0;
+          return (
+            <div key={idx} className="flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0 shadow-xs"
+                  style={{ backgroundColor: item.color }}
+                />
+                <span className="font-semibold text-zinc-700 dark:text-zinc-300 truncate">
+                  {item.label}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-bold text-zinc-900 dark:text-white">
+                  {valuePrefix}
+                  {rawVal.toLocaleString()}
+                  {valueSuffix}
+                </span>
+                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
+                  {item.percent}%
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function AnalyticsDashboard() {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [downloadingExcel, setDownloadingExcel] = useState(false);
+
+  // Timeframe Segment: Daily, Weekly, Monthly, Yearly
+  const [activeSegment, setActiveSegment] = useState<TimeSegmentKey>("daily");
+
+  // Expense Settings Modal State
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsSuccess, setSettingsSuccess] = useState("");
+  const [marketingInput, setMarketingInput] = useState("5000");
+  const [employeeInput, setEmployeeInput] = useState("15000");
+  const [otherCostInput, setOtherCostInput] = useState("3000");
+  const [cogsPercentInput, setCogsPercentInput] = useState("60");
+  const [returnLossInput, setReturnLossInput] = useState("120");
 
   const fetchAnalytics = async () => {
     try {
@@ -82,6 +233,13 @@ export default function AnalyticsDashboard() {
       const json = await res.json();
       if (json.success) {
         setData(json);
+        if (json.settings) {
+          setMarketingInput(String(json.settings.marketingCostMonthly || 5000));
+          setEmployeeInput(String(json.settings.employeeFeesMonthly || 15000));
+          setOtherCostInput(String(json.settings.otherCostsMonthly || 3000));
+          setCogsPercentInput(String(json.settings.defaultBuyingCostPercent || 60));
+          setReturnLossInput(String(json.settings.returnLossPerOrder || 120));
+        }
       }
     } catch (e) {
       console.error("Failed to load analytics:", e);
@@ -104,66 +262,138 @@ export default function AnalyticsDashboard() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      const today = new Date().toISOString().split("T")[0];
-      a.download = `grihokathon_sales_and_profit_report_${today}.csv`;
+      a.download = `grihokathon_sales_report_${new Date().toISOString().split("T")[0]}.csv`;
       document.body.appendChild(a);
       a.click();
+      a.remove();
       window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } catch (err) {
-      alert("এক্সেল রিপোর্ট ডাউনলোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+    } catch (e) {
+      alert("এক্সেল ফাইল ডাউনলোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
     } finally {
       setDownloadingExcel(false);
     }
   };
 
-  if (loading) {
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSavingSettings(true);
+      setSettingsSuccess("");
+      const res = await fetch("/api/admin/analytics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          marketingCostMonthly: parseFloat(marketingInput) || 0,
+          employeeFeesMonthly: parseFloat(employeeInput) || 0,
+          otherCostsMonthly: parseFloat(otherCostInput) || 0,
+          defaultBuyingCostPercent: parseFloat(cogsPercentInput) || 60,
+          returnLossPerOrder: parseFloat(returnLossInput) || 120,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setSettingsSuccess("খরচ ও বাজেটের তথ্য সফলভাবে আপডেট হয়েছে!");
+        setTimeout(() => {
+          setSettingsSuccess("");
+          setShowSettingsModal(false);
+        }, 1200);
+        await fetchAnalytics();
+      } else {
+        alert(json.error || "সেভ করতে সমস্যা হয়েছে");
+      }
+    } catch (err) {
+      alert("সার্ভার সমস্যা। আবার চেষ্টা করুন।");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  if (loading && !data) {
     return (
-      <div className="py-20 flex flex-col items-center justify-center gap-3">
-        <div className="w-10 h-10 border-4 border-brand-orange border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-bold text-zinc-500">অ্যানালিটিক্স ও লাভ-ক্ষতির ডেটা লোড হচ্ছে...</p>
+      <div className="flex flex-col items-center justify-center p-16 text-zinc-400 gap-3">
+        <RefreshCw size={28} className="animate-spin text-brand-orange" />
+        <span className="text-xs font-bold">অ্যানালিটিক্স ও সেলস হিসাব লোড হচ্ছে...</span>
       </div>
     );
   }
 
-  if (!data) {
-    return (
-      <div className="py-16 text-center text-xs text-zinc-400 font-semibold border border-dashed rounded-3xl">
-        অ্যানালিটিক্স ডেটা পাওয়া যায়নি।
-      </div>
-    );
-  }
+  const currentSegment = data?.segments?.[activeSegment] || {
+    key: activeSegment,
+    label: "দৈনিক",
+    periodDescription: "হিসাব",
+    ordersCount: 0,
+    deliveredCount: 0,
+    returnedCount: 0,
+    pendingCount: 0,
+    deliverySuccessRate: "0.0",
+    returnRate: "0.0",
+    grossRevenue: 0,
+    cogs: 0,
+    deliveryExpense: 0,
+    returnLoss: 0,
+    courierAndReturnLoss: 0,
+    marketingCost: 0,
+    employeeFees: 0,
+    otherCost: 0,
+    totalCost: 0,
+    netProfit: 0,
+    profitMargin: "0.0",
+    isProfit: true,
+    orderPipelineChart: [],
+    costBreakdownChart: [],
+    financialRatioChart: [],
+  };
 
-  const { salesOverview, netProfitCalculator, topPerforming, conversionFunnel } = data;
+  const topProducts = data?.topPerforming?.topProducts || [];
+  const topDistricts = data?.topPerforming?.topDistricts || [];
+  const conversionFunnel = data?.conversionFunnel || {
+    visitorsCount: 0,
+    addToCartCount: 0,
+    ordersCount: 0,
+    overallConversionRate: "0.0",
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-150">
       
-      {/* Top Header & Excel Export Bar */}
+      {/* ========================================================================= */}
+      {/* TOP HEADER & ACTION BAR */}
+      {/* ========================================================================= */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-zinc-900 p-5 rounded-3xl border border-zinc-100 dark:border-zinc-800 shadow-xs">
         <div>
           <h2 className="text-base font-black text-zinc-900 dark:text-white flex items-center gap-2">
             <TrendingUp size={20} className="text-brand-orange" />
-            <span>সেলস ড্যাশবোর্ড ও রিপোর্ট (Sales Dashboard & Reports)</span>
+            <span>অ্যানালিটিক্স, ব্যয় ও আসল লাভ ট্র্যাকিং</span>
           </h2>
           <p className="text-xs text-zinc-400 mt-0.5 font-medium">
-            আজকের ও মাসিক সেলস, শীর্ষ বিক্রিত পণ্য এবং সম্পূর্ণ রিপোর্ট এক্সেল শিট
+            প্রতিদিনের অর্ডার, ডেলিভারি, রিটার্ন, মার্কেটিং ও কর্মী বেতন বাদ দিয়ে আসল লাভ হিসাব
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2.5 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          {/* Configure Operating Expenses Button */}
+          <button
+            onClick={() => setShowSettingsModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-bold transition"
+            title="মার্কেটিং ও কর্মী বেতন বাজেট সেটিংস"
+          >
+            <Settings2 size={14} className="text-brand-orange" />
+            <span>খরচ ও বাজেট সেটিংস</span>
+          </button>
+
           {/* Download Excel Sheet Button */}
           <button
             onClick={handleDownloadExcel}
             disabled={downloadingExcel}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-2xl text-xs font-extrabold transition shadow-md shadow-emerald-600/20 disabled:opacity-50"
+            className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-2xl text-xs font-extrabold transition shadow-md shadow-emerald-600/20 disabled:opacity-50"
           >
-            <FileSpreadsheet size={15} />
-            <span>{downloadingExcel ? "ডাউনলোড হচ্ছে..." : "এক্সেল শিট ডাউনলোড করুন"}</span>
-            <Download size={13} />
+            <FileSpreadsheet size={14} />
+            <span>{downloadingExcel ? "ডাউনলোড..." : "এক্সেল শিট"}</span>
+            <Download size={12} />
           </button>
 
+          {/* Refresh */}
           <button
             onClick={fetchAnalytics}
             disabled={refreshing}
@@ -176,79 +406,235 @@ export default function AnalyticsDashboard() {
       </div>
 
       {/* ========================================================================= */}
-      {/* 1. CORE SALES OVERVIEW (MAIN PART) */}
+      {/* 1. TIMEFRAME SEGMENTATION SWITCHER (DAILY, WEEKLY, MONTHLY, YEARLY) */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="bg-zinc-100 dark:bg-zinc-900/90 p-1.5 rounded-2xl flex flex-wrap gap-1.5 border border-zinc-200/70 dark:border-zinc-800">
+        {(
+          [
+            { key: "daily", label: "দৈনিক (Daily)", desc: "আজকের সার্বিক হিসাব" },
+            { key: "weekly", label: "সাপ্তাহিক (Weekly)", desc: "বিগত ৭ দিনের হিসাব" },
+            { key: "monthly", label: "মাসিক (Monthly)", desc: "চলতি মাসের হিসাব" },
+            { key: "yearly", label: "বাৎসরিক (Yearly)", desc: "চলতি বছরের হিসাব" },
+          ] as const
+        ).map((tab) => {
+          const isActive = activeSegment === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setActiveSegment(tab.key)}
+              className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-extrabold transition-all flex flex-col items-center justify-center text-center ${
+                isActive
+                  ? "bg-white dark:bg-zinc-800 text-brand-orange shadow-sm border border-zinc-200/50 dark:border-zinc-700 scale-[1.01]"
+                  : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <Calendar size={13} className={isActive ? "text-brand-orange" : "text-zinc-400"} />
+                {tab.label}
+              </span>
+              <span className="text-[10px] opacity-70 font-normal mt-0.5">{tab.desc}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ========================================================================= */}
+      {/* 2. ORDER PIPELINE COUNTERS (কয়টা অর্ডার, কয়টা ডেলিভারি, কয়টা রিটার্ন) */}
+      {/* ========================================================================= */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         
-        {/* Today's Sales */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-5 shadow-xs">
-          <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
-            <Clock size={12} className="text-brand-orange" />
-            <span>আজকের বিক্রি (Today)</span>
+        {/* Total Orders Placed */}
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-4 sm:p-5 shadow-xs">
+          <p className="text-[10px] sm:text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
+            <ShoppingBag size={12} className="text-blue-500" />
+            <span>মোট অর্ডার ({currentSegment.label})</span>
           </p>
-          <h3 className="text-2xl font-black text-zinc-900 dark:text-white mt-1.5">
-            ৳{salesOverview.todayRevenue.toLocaleString()}
+          <h3 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white mt-1">
+            {currentSegment.ordersCount} <span className="text-xs font-bold text-zinc-400">টি</span>
           </h3>
-          <p className="text-[11px] font-bold text-brand-orange mt-1">
-            {salesOverview.todayOrdersCount} টি অর্ডার
+          <p className="text-[10px] sm:text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
+            বিক্রি: ৳{currentSegment.grossRevenue.toLocaleString()}
           </p>
         </div>
 
-        {/* This Month's Sales */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-5 shadow-xs">
-          <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
-            <Calendar size={12} className="text-blue-500" />
-            <span>চলতি মাসের বিক্রি (This Month)</span>
+        {/* Delivered Orders */}
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-4 sm:p-5 shadow-xs">
+          <p className="text-[10px] sm:text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
+            <CheckCircle2 size={12} className="text-emerald-500" />
+            <span>সফল ডেলিভারি</span>
           </p>
-          <h3 className="text-2xl font-black text-zinc-900 dark:text-white mt-1.5">
-            ৳{salesOverview.monthRevenue.toLocaleString()}
+          <h3 className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+            {currentSegment.deliveredCount} <span className="text-xs font-bold text-zinc-400">টি</span>
           </h3>
-          <p className="text-[11px] font-bold text-blue-600 dark:text-blue-400 mt-1">
-            {salesOverview.monthOrdersCount} টি অর্ডার
+          <p className="text-[10px] sm:text-[11px] font-semibold text-emerald-600 mt-1">
+            {currentSegment.deliverySuccessRate}% ডেলিভারি সাকসেস
           </p>
         </div>
 
-        {/* All-time Total Revenue */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-5 shadow-xs">
-          <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
-            <DollarSign size={12} className="text-emerald-500" />
-            <span>সর্বমোট বিক্রি (Total Revenue)</span>
+        {/* Returned / Cancelled Orders */}
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-4 sm:p-5 shadow-xs">
+          <p className="text-[10px] sm:text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
+            <XCircle size={12} className="text-rose-500" />
+            <span>রিটার্ন ও ক্যানসেল</span>
           </p>
-          <h3 className="text-2xl font-black text-zinc-900 dark:text-white mt-1.5">
-            ৳{salesOverview.totalRevenue.toLocaleString()}
+          <h3 className="text-2xl sm:text-3xl font-black text-rose-500 mt-1">
+            {currentSegment.returnedCount} <span className="text-xs font-bold text-zinc-400">টি</span>
           </h3>
-          <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mt-1">
-            মোট অর্ডার: {salesOverview.totalOrdersCount} টি (গড়: ৳{salesOverview.averageOrderValue})
+          <p className="text-[10px] sm:text-[11px] font-semibold text-rose-500 mt-1">
+            {currentSegment.returnRate}% রিটার্ন রেট (ক্ষতি: ৳{currentSegment.returnLoss})
           </p>
         </div>
 
-        {/* Order Status Counters */}
-        <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-5 shadow-xs flex flex-col justify-between">
-          <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">অর্ডার স্ট্যাটাস</p>
-          <div className="space-y-1.5 pt-1 text-xs font-bold">
-            <div className="flex justify-between items-center text-amber-600">
-              <span className="text-zinc-500 font-semibold flex items-center gap-1"><Clock size={11} /> পেন্ডিং:</span>
-              <span>{salesOverview.pendingCount} টি</span>
-            </div>
-            <div className="flex justify-between items-center text-emerald-600">
-              <span className="text-zinc-500 font-semibold flex items-center gap-1"><CheckCircle2 size={11} /> ডেলিভার্ড:</span>
-              <span>{salesOverview.deliveredCount} টি</span>
-            </div>
-            <div className="flex justify-between items-center text-rose-500">
-              <span className="text-zinc-500 font-semibold flex items-center gap-1"><XCircle size={11} /> ক্যানসেল:</span>
-              <span>{salesOverview.cancelledCount} টি</span>
-            </div>
-          </div>
+        {/* Pending / In-Transit Orders */}
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-4 sm:p-5 shadow-xs">
+          <p className="text-[10px] sm:text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1">
+            <Clock size={12} className="text-amber-500" />
+            <span>পেন্ডিং ও প্রসেসিং</span>
+          </p>
+          <h3 className="text-2xl sm:text-3xl font-black text-amber-500 mt-1">
+            {currentSegment.pendingCount} <span className="text-xs font-bold text-zinc-400">টি</span>
+          </h3>
+          <p className="text-[10px] sm:text-[11px] font-semibold text-zinc-500 mt-1">
+            কুরিয়ার ডেলিভারিতে আছে
+          </p>
         </div>
 
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. TOP SELLING PRODUCTS & TOP LOCATIONS */}
+      {/* 3. COST TRACKING & NET PROFIT HERO CARD (MARKETING, SALARY, OTHER COSTS) */}
+      {/* ========================================================================= */}
+      <div className="bg-gradient-to-br from-zinc-900 to-zinc-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl border border-zinc-800 space-y-6">
+        
+        {/* Top Header Row: Revenue, Total Cost, Net Profit */}
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 pb-6 border-b border-zinc-800">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-widest text-emerald-400">
+                {currentSegment.label} আসল নিট লাভ (Actual Net Profit)
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700">
+                {currentSegment.periodDescription}
+              </span>
+            </div>
+            
+            <div className="flex items-baseline gap-3 mt-2">
+              <h3 className={`text-4xl sm:text-5xl font-black tracking-tight ${
+                currentSegment.isProfit ? "text-emerald-400" : "text-rose-400"
+              }`}>
+                {currentSegment.isProfit ? "৳" : "-৳"}
+                {Math.abs(currentSegment.netProfit).toLocaleString()}
+              </h3>
+              <span className={`text-xs font-black px-3 py-1 rounded-full border ${
+                currentSegment.isProfit
+                  ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+                  : "bg-rose-500/20 text-rose-400 border-rose-500/30"
+              }`}>
+                {currentSegment.profitMargin}% প্রফিট মার্জিন
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 self-stretch lg:self-auto">
+            <button
+              onClick={() => setShowSettingsModal(true)}
+              className="flex-1 lg:flex-initial flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-2xl text-xs font-bold transition border border-white/10"
+            >
+              <Settings2 size={13} className="text-amber-400" />
+              <span>বাজেট আপডেট করুন</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Financial Ledger Breakdown Equation */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-1 text-xs">
+          
+          {/* Gross Revenue (+) */}
+          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
+            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
+              <DollarSign size={10} className="text-emerald-400" />
+              মোট বিক্রি (+)
+            </span>
+            <span className="text-base font-black text-emerald-400 mt-1 block">
+              ৳{currentSegment.grossRevenue.toLocaleString()}
+            </span>
+          </div>
+
+          {/* COGS (-) */}
+          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
+            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
+              <ShoppingBag size={10} className="text-orange-400" />
+              পণ্যের ক্রয়মূল্য (-)
+            </span>
+            <span className="text-base font-black text-rose-400 mt-1 block">
+              -৳{currentSegment.cogs.toLocaleString()}
+            </span>
+          </div>
+
+          {/* Marketing Cost (-) */}
+          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
+            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
+              <Megaphone size={10} className="text-purple-400" />
+              মার্কেটিং ব্যয় (-)
+            </span>
+            <span className="text-base font-black text-rose-400 mt-1 block">
+              -৳{currentSegment.marketingCost.toLocaleString()}
+            </span>
+          </div>
+
+          {/* Employee Fees / Staff Pay (-) */}
+          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
+            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
+              <Users size={10} className="text-blue-400" />
+              কর্মী বেতন ও ফি (-)
+            </span>
+            <span className="text-base font-black text-rose-400 mt-1 block">
+              -৳{currentSegment.employeeFees.toLocaleString()}
+            </span>
+          </div>
+
+          {/* Other Costs (-) */}
+          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
+            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
+              <Briefcase size={10} className="text-slate-400" />
+              অন্যান্য খরচ (-)
+            </span>
+            <span className="text-base font-black text-rose-400 mt-1 block">
+              -৳{currentSegment.otherCost.toLocaleString()}
+            </span>
+          </div>
+
+          {/* Courier & Return Loss (-) */}
+          <div className="p-3 rounded-2xl bg-white/5 border border-white/5">
+            <span className="text-zinc-400 block text-[10px] font-bold uppercase flex items-center gap-1">
+              <Truck size={10} className="text-pink-400" />
+              কুরিয়ার ও রিটার্ন (-)
+            </span>
+            <span className="text-base font-black text-rose-400 mt-1 block">
+              -৳{currentSegment.courierAndReturnLoss.toLocaleString()}
+            </span>
+          </div>
+
+        </div>
+
+        {/* Cost Summary Banner */}
+        <div className="pt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs border-t border-zinc-800/80">
+          <span className="text-zinc-400 font-medium">
+            {currentSegment.label} সর্বমোট পরিচালন ব্যয় (Total Operating Cost):
+          </span>
+          <span className="text-sm font-black text-rose-400">
+            ৳{currentSegment.totalCost.toLocaleString()}
+          </span>
+        </div>
+
+      </div>
+
+      {/* ========================================================================= */}
+      {/* 4. TOP PRODUCTS & ORDER LOCATIONS (DISTRICTS) */}
       {/* ========================================================================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* Top Selling Products (7 Cols) */}
+        {/* Top Selling Products */}
         <div className="lg:col-span-7 bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-5 shadow-xs space-y-4">
           <div className="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-3">
             <h4 className="text-xs font-black text-zinc-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
@@ -258,57 +644,67 @@ export default function AnalyticsDashboard() {
             <span className="text-[10px] text-zinc-400 font-semibold">পরিমাণ ও আয়</span>
           </div>
 
-          {topPerforming.topProducts.length === 0 ? (
-            <p className="py-8 text-center text-xs text-zinc-400 font-semibold">কোনো বিক্রয় রেকর্ড নেই</p>
+          {topProducts.length === 0 ? (
+            <p className="text-xs text-zinc-400 py-6 text-center">এখনও কোনো অর্ডার তথ্য পাওয়া যায়নি।</p>
           ) : (
             <div className="space-y-3">
-              {topPerforming.topProducts.map((p, idx) => (
-                <div key={idx} className="flex items-center justify-between text-xs font-bold py-1 border-b border-zinc-50 dark:border-zinc-800/50 last:border-none">
-                  <span className="flex items-center gap-2 truncate max-w-[240px]">
-                    <span className="w-5 h-5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-[10px] font-black flex items-center justify-center shrink-0">
-                      {idx + 1}
-                    </span>
-                    <span className="truncate text-zinc-800 dark:text-zinc-200">{p.name}</span>
-                  </span>
-                  <span className="text-brand-orange font-extrabold whitespace-nowrap">
-                    {p.quantity} টি বিক্রি <span className="text-zinc-400 font-normal">• ৳{p.revenue.toLocaleString()}</span>
-                  </span>
+              {topProducts.map((p, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-5 text-[11px] font-black text-zinc-400 text-center">#{idx + 1}</span>
+                    <div className="w-10 h-10 rounded-xl bg-zinc-100 dark:bg-zinc-800 overflow-hidden shrink-0 flex items-center justify-center border border-zinc-200/50 dark:border-zinc-700">
+                      {p.image ? (
+                        <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <ShoppingBag size={14} className="text-zinc-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-zinc-900 dark:text-white truncate">{p.name}</p>
+                      <p className="text-[10px] text-zinc-400">{p.quantity} বার অর্ডার করা হয়েছে</p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-black text-brand-orange">৳{p.revenue.toLocaleString()}</p>
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* Top Locations & Conversion Summary (5 Cols) */}
-        <div className="lg:col-span-5 space-y-4">
+        {/* Top Locations & Conversion Funnel */}
+        <div className="lg:col-span-5 space-y-6">
           
           {/* Top Districts */}
           <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-5 shadow-xs space-y-3">
-            <div className="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-2.5">
+            <div className="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-2">
               <h4 className="text-xs font-black text-zinc-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                 <MapPin size={14} className="text-rose-500" />
-                <span>শীর্ষ ডেলিভারি এলাকা (Top Locations)</span>
+                <span>শীর্ষ অর্ডার এলাকা (Top Locations)</span>
               </h4>
+              <span className="text-[10px] text-zinc-400 font-semibold">অর্ডার অনুপাত</span>
             </div>
 
-            <div className="space-y-2 text-xs font-bold">
-              <div className="flex justify-between text-[11px] text-zinc-500">
-                <span>ঢাকার ভেতরে: <strong>{topPerforming.zones.insideDhakaPercent}%</strong></span>
-                <span>ঢাকার বাইরে: <strong>{topPerforming.zones.outsideDhakaPercent}%</strong></span>
-              </div>
-              <div className="w-full h-2 rounded-full overflow-hidden flex bg-zinc-100 dark:bg-zinc-800">
-                <div style={{ width: `${topPerforming.zones.insideDhakaPercent}%` }} className="bg-brand-orange h-full" />
-                <div style={{ width: `${topPerforming.zones.outsideDhakaPercent}%` }} className="bg-blue-600 h-full" />
-              </div>
-
-              <div className="space-y-1.5 pt-1">
-                {topPerforming.topDistricts.slice(0, 4).map((d, i) => (
-                  <div key={i} className="flex justify-between text-[11px]">
-                    <span className="text-zinc-600 dark:text-zinc-400">{d.name}</span>
-                    <span className="font-extrabold text-zinc-900 dark:text-white">{d.count} টি ({d.percent}%)</span>
+            <div className="space-y-2 text-xs">
+              {topDistricts.length === 0 ? (
+                <p className="text-xs text-zinc-400 py-3 text-center">লোকেশন ডাটা উপলব্ধ নয়।</p>
+              ) : (
+                topDistricts.map((d, idx) => (
+                  <div key={idx} className="flex justify-between items-center py-1">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-brand-orange" />
+                      {d.name}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-zinc-900 dark:text-white">{d.count} টি</span>
+                      <span className="text-[10px] font-black text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">
+                        {d.percent}%
+                      </span>
+                    </div>
                   </div>
-                ))}
-              </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -345,7 +741,65 @@ export default function AnalyticsDashboard() {
       </div>
 
       {/* ========================================================================= */}
-      {/* 3. DEDICATED EXCEL EXPORT BANNER CARD */}
+      {/* 5. VISUAL PIE CHARTS REPRESENTATION ("সব পাই চার্ট দিয়ে রিপ্রেজেন্ট করো") */}
+      {/* ========================================================================= */}
+      <div className="space-y-4 pt-2">
+        <div className="flex items-center gap-2">
+          <PieChart size={18} className="text-brand-orange" />
+          <h3 className="text-sm font-black text-zinc-900 dark:text-white uppercase tracking-wider">
+            {currentSegment.label} ভিজ্যুয়াল পাই চার্ট অ্যানালিটিক্স (Pie Chart Analytics)
+          </h3>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          
+          {/* Pie Chart 1: Order Pipeline (Delivered vs Pending vs Returned) */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-1.5">
+              <CheckCircle2 size={13} className="text-emerald-500" />
+              <span>১. অর্ডার স্ট্যাটাস ও ডেলিভারি পাই চার্ট</span>
+            </h4>
+            <SvgDonutChart
+              items={currentSegment.orderPipelineChart}
+              centerTitle={`${currentSegment.ordersCount}`}
+              centerSubtitle="মোট অর্ডার"
+              valueSuffix=" টি"
+            />
+          </div>
+
+          {/* Pie Chart 2: Cost Breakdown (COGS, Marketing, Employee, Other, Courier) */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-1.5">
+              <DollarSign size={13} className="text-rose-500" />
+              <span>২. পরিচালন ব্যয় বিভাজন পাই চার্ট</span>
+            </h4>
+            <SvgDonutChart
+              items={currentSegment.costBreakdownChart}
+              centerTitle={`৳${Math.round(currentSegment.totalCost / 1000)}k`}
+              centerSubtitle="মোট ব্যয়"
+              valuePrefix="৳"
+            />
+          </div>
+
+          {/* Pie Chart 3: Financial Ratio (Net Profit vs Total Cost) */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-1.5">
+              <TrendingUp size={13} className="text-blue-500" />
+              <span>৩. আয়, ব্যয় ও আসল লাভ অনুপাত</span>
+            </h4>
+            <SvgDonutChart
+              items={currentSegment.financialRatioChart}
+              centerTitle={`${currentSegment.profitMargin}%`}
+              centerSubtitle="প্রফিট মার্জিন"
+              valuePrefix="৳"
+            />
+          </div>
+
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* 6. DEDICATED EXCEL EXPORT BANNER CARD */}
       {/* ========================================================================= */}
       <div className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3.5">
@@ -354,7 +808,7 @@ export default function AnalyticsDashboard() {
           </div>
           <div>
             <h4 className="text-sm font-black text-emerald-950 dark:text-emerald-200">
-              সমস্ত অর্ডারের সেলস রিপোর্ট এক্সেল শিট ডাউনলোড করুন
+              সমস্ত অর্ডারের সার্বিক রিপোর্ট এক্সেল শিট ডাউনলোড করুন
             </h4>
             <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">
               তারিখ, মেমো নং, কাস্টমার ফোন, ডেলিভারি ঠিকানা, পণ্যের বিবরণ এবং অর্ডারের স্ট্যাটাস সহ পূর্ণাঙ্গ CSV/Excel ফাইল।
@@ -371,6 +825,147 @@ export default function AnalyticsDashboard() {
           <span>{downloadingExcel ? "ডাউনলোড হচ্ছে..." : "ডাউনলোড এক্সেল শিট (.CSV)"}</span>
         </button>
       </div>
+
+      {/* ========================================================================= */}
+      {/* 7. EXPENSE BUDGET CONFIGURATION MODAL */}
+      {/* ========================================================================= */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+            <div className="flex justify-between items-start border-b border-zinc-100 dark:border-zinc-800 pb-3">
+              <div>
+                <h3 className="text-base font-black text-zinc-900 dark:text-white flex items-center gap-2">
+                  <Settings2 size={18} className="text-brand-orange" />
+                  <span>অপারেটিং খরচ ও বাজেট কনফিগারেশন</span>
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  মার্কেটিং, কর্মী বেতন ও অন্যান্য মাসিক খরচ সেট করুন। দৈনিক/সাপ্তাহিক হিসাবে এটি স্বয়ংক্রিয়ভাবে ভাগ হবে।
+                </p>
+              </div>
+              <button
+                onClick={() => setShowSettingsModal(false)}
+                className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            {settingsSuccess && (
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 text-emerald-700 dark:text-emerald-300 text-xs rounded-xl flex items-center gap-2 font-bold">
+                <Check size={14} />
+                <span>{settingsSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveSettings} className="space-y-4 text-xs font-bold">
+              {/* Marketing Budget */}
+              <div>
+                <label className="text-zinc-600 dark:text-zinc-400 block mb-1">
+                  মাসিক মার্কেটিং ও বুস্টিং বাজেট (টাকা)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-2.5 text-zinc-400 font-black">৳</span>
+                  <input
+                    type="number"
+                    value={marketingInput}
+                    onChange={(e) => setMarketingInput(e.target.value)}
+                    required
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-white font-bold"
+                  />
+                </div>
+                <span className="text-[10px] text-zinc-400 font-normal">দৈনিক খরচ হিসাবে এর ১/৩০ ভাগ ধরা হবে।</span>
+              </div>
+
+              {/* Employee Salary / Pay */}
+              <div>
+                <label className="text-zinc-600 dark:text-zinc-400 block mb-1">
+                  মাসিক কর্মী বেতন ও ফি (Staff Pay - টাকা)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-2.5 text-zinc-400 font-black">৳</span>
+                  <input
+                    type="number"
+                    value={employeeInput}
+                    onChange={(e) => setEmployeeInput(e.target.value)}
+                    required
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-white font-bold"
+                  />
+                </div>
+                <span className="text-[10px] text-zinc-400 font-normal">সকল কর্মচারীর মোট মাসিক বেতন ও ফি।</span>
+              </div>
+
+              {/* Other Costs */}
+              <div>
+                <label className="text-zinc-600 dark:text-zinc-400 block mb-1">
+                  মাসিক অন্যান্য পরিচালন ব্যয় (প্যাকেজিং, বিদ্যুৎ, অফিস - টাকা)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-2.5 text-zinc-400 font-black">৳</span>
+                  <input
+                    type="number"
+                    value={otherCostInput}
+                    onChange={(e) => setOtherCostInput(e.target.value)}
+                    required
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-white font-bold"
+                  />
+                </div>
+              </div>
+
+              {/* Default Buying Cost % */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-zinc-600 dark:text-zinc-400 block mb-1">
+                    ডিফল্ট ক্রয়মূল্য % (COGS)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      value={cogsPercentInput}
+                      onChange={(e) => setCogsPercentInput(e.target.value)}
+                      required
+                      className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-white font-bold"
+                    />
+                    <span className="absolute right-3 top-2.5 text-zinc-400">%</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-zinc-600 dark:text-zinc-400 block mb-1">
+                    রিটার্ন ক্ষতি / অর্ডার
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-zinc-400">৳</span>
+                    <input
+                      type="number"
+                      value={returnLossInput}
+                      onChange={(e) => setReturnLossInput(e.target.value)}
+                      required
+                      className="w-full pl-7 pr-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-white font-bold"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsModal(false)}
+                  className="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-bold text-xs"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="px-5 py-2 rounded-xl bg-brand-orange hover:bg-orange-600 text-white font-bold text-xs transition disabled:opacity-50"
+                >
+                  {savingSettings ? "সেভ হচ্ছে..." : "বাজেট সেভ করুন"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   );

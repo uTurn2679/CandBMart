@@ -4,23 +4,23 @@ import { getCurrentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
     const user = await getCurrentUser();
     if (!user || user.role !== "ADMIN") {
       return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
     }
 
-    // 1. Load System Settings for Calculations
+    // 1. Load System Settings for Expenses and Operational Costs
     const settingsList = await prisma.systemSetting.findMany({
       where: {
         key: {
           in: [
             "DEFAULT_BUYING_COST_PERCENT",
             "MARKETING_COST_MONTHLY",
+            "EMPLOYEE_FEES_MONTHLY",
+            "OTHER_COSTS_MONTHLY",
             "RETURN_LOSS_PER_ORDER",
-            "DELIVERY_CHARGE_INSIDE_DHAKA",
-            "DELIVERY_CHARGE_OUTSIDE_DHAKA",
           ],
         },
       },
@@ -32,10 +32,12 @@ export async function GET(request: Request) {
     });
 
     const defaultBuyingCostPercent = parseFloat(config["DEFAULT_BUYING_COST_PERCENT"] || "60");
-    const marketingCostMonthly = parseFloat(config["MARKETING_COST_MONTHLY"] || "3000");
+    const marketingCostMonthly = parseFloat(config["MARKETING_COST_MONTHLY"] || "5000");
+    const employeeFeesMonthly = parseFloat(config["EMPLOYEE_FEES_MONTHLY"] || "15000");
+    const otherCostsMonthly = parseFloat(config["OTHER_COSTS_MONTHLY"] || "3000");
     const returnLossPerOrder = parseFloat(config["RETURN_LOSS_PER_ORDER"] || "120");
 
-    // 2. Load all orders with orderItems and products
+    // 2. Load all orders with items and products
     const orders = await prisma.order.findMany({
       include: {
         items: {
@@ -56,64 +58,201 @@ export async function GET(request: Request) {
       orderBy: { createdAt: "desc" },
     });
 
-    // 3. Real-Time Sales Metrics
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    let todayRevenue = 0;
-    let todayOrdersCount = 0;
-    let monthRevenue = 0;
-    let monthOrdersCount = 0;
-    let totalRevenue = 0;
-    let totalCogs = 0;
-    let totalDeliveryExpense = 0;
+    // 3. Define Segmentation Configs: Daily, Weekly, Monthly, Yearly
+    const segmentConfigs = [
+      {
+        key: "daily" as const,
+        label: "দৈনিক (Daily)",
+        periodDescription: "আজকের সার্বিক হিসাব (Today)",
+        startDate: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0),
+        ratio: 1 / 30,
+      },
+      {
+        key: "weekly" as const,
+        label: "সাপ্তাহিক (Weekly)",
+        periodDescription: "বিগত ৭ দিনের হিসাব (Past 7 Days)",
+        startDate: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
+        ratio: 7 / 30,
+      },
+      {
+        key: "monthly" as const,
+        label: "মাসিক (Monthly)",
+        periodDescription: "চলতি মাসের হিসাব (This Month)",
+        startDate: new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0),
+        ratio: 1,
+      },
+      {
+        key: "yearly" as const,
+        label: "বাৎসরিক (Yearly)",
+        periodDescription: "চলতি বছরের হিসাব (This Year)",
+        startDate: new Date(now.getFullYear(), 0, 1, 0, 0, 0),
+        ratio: 12,
+      },
+    ];
 
-    let pendingCount = 0;
-    let processingCount = 0;
-    let shippedCount = 0;
-    let deliveredCount = 0;
-    let cancelledCount = 0;
+    const segmentsResult: Record<string, any> = {};
 
+    for (const seg of segmentConfigs) {
+      const segOrders = orders.filter((o) => new Date(o.createdAt) >= seg.startDate);
+      const ordersCount = segOrders.length;
+      let deliveredCount = 0;
+      let returnedCount = 0;
+      let pendingCount = 0;
+
+      let grossRevenue = 0;
+      let cogs = 0;
+      let deliveryExpense = 0;
+
+      for (const order of segOrders) {
+        const isCancelled = order.orderStatus === "CANCELLED";
+        if (order.orderStatus === "DELIVERED") deliveredCount++;
+        else if (isCancelled) returnedCount++;
+        else pendingCount++;
+
+        if (!isCancelled) {
+          grossRevenue += order.totalAmount;
+          deliveryExpense += order.deliveryCharge || 0;
+
+          for (const item of order.items) {
+            const itemQty = item.quantity || 1;
+            const costPrice =
+              item.product?.costPrice && item.product.costPrice > 0
+                ? item.product.costPrice
+                : (item.unitPrice * defaultBuyingCostPercent) / 100;
+            cogs += costPrice * itemQty;
+          }
+        }
+      }
+
+      const returnLoss = returnedCount * returnLossPerOrder;
+      const courierAndReturnLoss = deliveryExpense + returnLoss;
+
+      const marketingCost = Math.round(marketingCostMonthly * seg.ratio);
+      const employeeFees = Math.round(employeeFeesMonthly * seg.ratio);
+      const otherCost = Math.round(otherCostsMonthly * seg.ratio);
+
+      const totalCost = Math.round(cogs + courierAndReturnLoss + marketingCost + employeeFees + otherCost);
+      const netProfit = Math.round(grossRevenue - totalCost);
+      const profitMargin = grossRevenue > 0 ? ((netProfit / grossRevenue) * 100).toFixed(1) : "0.0";
+
+      const deliverySuccessRate = ordersCount > 0 ? ((deliveredCount / ordersCount) * 100).toFixed(1) : "0.0";
+      const returnRate = ordersCount > 0 ? ((returnedCount / ordersCount) * 100).toFixed(1) : "0.0";
+
+      // Pie chart 1: Order Status Breakdown
+      const orderPipelineChart = [
+        {
+          label: "ডেলিভারি সম্পন্ন",
+          count: deliveredCount,
+          percent: ordersCount > 0 ? Math.round((deliveredCount / ordersCount) * 100) : 0,
+          color: "#10b981",
+        },
+        {
+          label: "পেন্ডিং ও প্রসেসিং",
+          count: pendingCount,
+          percent: ordersCount > 0 ? Math.round((pendingCount / ordersCount) * 100) : 0,
+          color: "#f59e0b",
+        },
+        {
+          label: "রিটার্ন ও ক্যানসেল",
+          count: returnedCount,
+          percent: ordersCount > 0 ? Math.round((returnedCount / ordersCount) * 100) : 0,
+          color: "#ef4444",
+        },
+      ];
+
+      // Pie chart 2: Total Cost Breakdown
+      const safeTotalCost = totalCost > 0 ? totalCost : 1;
+      const costBreakdownChart = [
+        {
+          label: "পণ্যের ক্রয়মূল্য (COGS)",
+          amount: Math.round(cogs),
+          percent: Math.round((cogs / safeTotalCost) * 100),
+          color: "#f97316",
+        },
+        {
+          label: "মার্কেটিং ও বুস্টিং খরচ",
+          amount: marketingCost,
+          percent: Math.round((marketingCost / safeTotalCost) * 100),
+          color: "#8b5cf6",
+        },
+        {
+          label: "কর্মী বেতন ও ফি (Staff Pay)",
+          amount: employeeFees,
+          percent: Math.round((employeeFees / safeTotalCost) * 100),
+          color: "#3b82f6",
+        },
+        {
+          label: "অন্যান্য পরিচালন ব্যয়",
+          amount: otherCost,
+          percent: Math.round((otherCost / safeTotalCost) * 100),
+          color: "#64748b",
+        },
+        {
+          label: "কুরিয়ার ও রিটার্ন ক্ষতি",
+          amount: Math.round(courierAndReturnLoss),
+          percent: Math.round((courierAndReturnLoss / safeTotalCost) * 100),
+          color: "#ec4899",
+        },
+      ];
+
+      // Pie chart 3: Revenue vs Total Cost vs Net Profit
+      const safeFinTotal = (Math.max(0, netProfit) + totalCost) || 1;
+      const financialRatioChart = [
+        {
+          label: "আসল নিট লাভ (Net Profit)",
+          amount: Math.max(0, netProfit),
+          percent: Math.round((Math.max(0, netProfit) / safeFinTotal) * 100),
+          color: "#10b981",
+        },
+        {
+          label: "সর্বমোট ব্যয় (Total Cost)",
+          amount: totalCost,
+          percent: Math.round((totalCost / safeFinTotal) * 100),
+          color: "#ef4444",
+        },
+      ];
+
+      segmentsResult[seg.key] = {
+        key: seg.key,
+        label: seg.label,
+        periodDescription: seg.periodDescription,
+        ordersCount,
+        deliveredCount,
+        returnedCount,
+        pendingCount,
+        deliverySuccessRate,
+        returnRate,
+        grossRevenue,
+        cogs: Math.round(cogs),
+        deliveryExpense: Math.round(deliveryExpense),
+        returnLoss: Math.round(returnLoss),
+        courierAndReturnLoss: Math.round(courierAndReturnLoss),
+        marketingCost,
+        employeeFees,
+        otherCost,
+        totalCost,
+        netProfit,
+        profitMargin,
+        isProfit: netProfit >= 0,
+        orderPipelineChart,
+        costBreakdownChart,
+        financialRatioChart,
+      };
+    }
+
+    // 4. Overall Top Products, Categories, Locations, Funnel
+    const productSalesMap: Record<string, { id: string; name: string; image: string; quantity: number; revenue: number }> = {};
+    const categorySalesMap: Record<string, { name: string; count: number; revenue: number }> = {};
+    const districtSalesMap: Record<string, number> = {};
     let insideDhakaCount = 0;
     let outsideDhakaCount = 0;
 
-    // Daily breakdown for last 7 days chart
-    const dailyMap: Record<string, { label: string; revenue: number; orders: number }> = {};
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const dateKey = d.toISOString().split("T")[0];
-      const label = d.toLocaleDateString("bn-BD", { weekday: "short", day: "numeric", month: "short" });
-      dailyMap[dateKey] = { label, revenue: 0, orders: 0 };
-    }
-
-    // Top selling products & categories aggregation
-    const productSalesMap: Record<
-      string,
-      { id: string; name: string; image: string; quantity: number; revenue: number }
-    > = {};
-    const categorySalesMap: Record<string, { name: string; count: number; revenue: number }> = {};
-    const districtSalesMap: Record<string, number> = {};
-
     for (const order of orders) {
-      const orderDate = new Date(order.createdAt);
-      const isToday = orderDate >= startOfToday;
-      const isThisMonth = orderDate >= startOfMonth;
-      const isCancelled = order.orderStatus === "CANCELLED";
-
-      // Status counters
-      if (order.orderStatus === "PENDING") pendingCount++;
-      else if (order.orderStatus === "PROCESSING") processingCount++;
-      else if (order.orderStatus === "SHIPPED") shippedCount++;
-      else if (order.orderStatus === "DELIVERED") deliveredCount++;
-      else if (isCancelled) cancelledCount++;
-
-      // Zone counters
       if (order.deliveryZone === "INSIDE_DHAKA") insideDhakaCount++;
       else outsideDhakaCount++;
 
-      // Location / District parser
       const address = order.deliveryAddress.toLowerCase();
       let detectedDistrict = order.deliveryZone === "INSIDE_DHAKA" ? "ঢাকা (Dhaka)" : "ঢাকার বাইরে";
       const districtKeywords: Record<string, string> = {
@@ -123,7 +262,6 @@ export async function GET(request: Request) {
         rajshahi: "রাজশাহী (Rajshahi)",
         khulna: "খুলনা (Khulna)",
         barisal: "বরিশাল (Barishal)",
-        barishal: "বরিশাল (Barishal)",
         rangpur: "রংপুর (Rangpur)",
         mymensingh: "ময়মনসিংহ (Mymensingh)",
         comilla: "কুমিল্লা (Cumilla)",
@@ -133,7 +271,6 @@ export async function GET(request: Request) {
         bogra: "বগুড়া (Bogura)",
         bogura: "বগুড়া (Bogura)",
         jessore: "যশোর (Jashore)",
-        jashore: "যশোর (Jashore)",
       };
 
       for (const [kw, name] of Object.entries(districtKeywords)) {
@@ -144,43 +281,12 @@ export async function GET(request: Request) {
       }
       districtSalesMap[detectedDistrict] = (districtSalesMap[detectedDistrict] || 0) + 1;
 
-      // Revenue computations (ignore cancelled orders for revenue)
-      if (!isCancelled) {
-        totalRevenue += order.totalAmount;
-        totalDeliveryExpense += order.deliveryCharge || 0;
-
-        if (isToday) {
-          todayRevenue += order.totalAmount;
-          todayOrdersCount++;
-        }
-
-        if (isThisMonth) {
-          monthRevenue += order.totalAmount;
-          monthOrdersCount++;
-        }
-
-        // Daily chart mapping
-        const dateKey = orderDate.toISOString().split("T")[0];
-        if (dailyMap[dateKey]) {
-          dailyMap[dateKey].revenue += order.totalAmount;
-          dailyMap[dateKey].orders += 1;
-        }
-
-        // COGS and Top Product Aggregation
+      if (order.orderStatus !== "CANCELLED") {
         for (const item of order.items) {
           const itemQty = item.quantity || 1;
           const itemTotal = item.totalPrice || item.unitPrice * itemQty;
-
-          // Buying cost estimation
-          const costPrice =
-            item.product?.costPrice && item.product.costPrice > 0
-              ? item.product.costPrice
-              : (item.unitPrice * defaultBuyingCostPercent) / 100;
-
-          totalCogs += costPrice * itemQty;
-
-          // Top Products Map
           const pId = item.productId || item.productName;
+
           if (!productSalesMap[pId]) {
             productSalesMap[pId] = {
               id: item.productId || "",
@@ -193,7 +299,6 @@ export async function GET(request: Request) {
           productSalesMap[pId].quantity += itemQty;
           productSalesMap[pId].revenue += itemTotal;
 
-          // Top Categories Map
           const catName = item.product?.category?.name || "অন্যান্য (General)";
           if (!categorySalesMap[catName]) {
             categorySalesMap[catName] = { name: catName, count: 0, revenue: 0 };
@@ -204,22 +309,8 @@ export async function GET(request: Request) {
       }
     }
 
-    // 4. Net Profit Calculation
-    const returnLosses = cancelledCount * returnLossPerOrder;
-    const netProfit = totalRevenue - totalCogs - totalDeliveryExpense - marketingCostMonthly - returnLosses;
-    const profitMargin = totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : "0.0";
-
-    // 5. Top Performing Products List
-    const topProducts = Object.values(productSalesMap)
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 5);
-
-    // 6. Top Categories List
-    const topCategories = Object.values(categorySalesMap)
-      .sort((a, b) => b.revenue - a.revenue)
-      .slice(0, 5);
-
-    // 7. Top Locations List
+    const topProducts = Object.values(productSalesMap).sort((a, b) => b.quantity - a.quantity).slice(0, 5);
+    const topCategories = Object.values(categorySalesMap).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
     const topDistricts = Object.entries(districtSalesMap)
       .map(([name, count]) => ({
         name,
@@ -229,65 +320,39 @@ export async function GET(request: Request) {
       .sort((a, b) => b.count - a.count)
       .slice(0, 6);
 
-    // 8. Conversion Funnel Telemetry
+    // 5. Conversion Funnel
     const totalOrdersCount = orders.length;
-
-    // Fetch actual event counts from AnalyticsEvent
     const [pageViewCount, addToCartCount] = await Promise.all([
       prisma.analyticsEvent.count({ where: { type: "PAGE_VIEW" } }),
       prisma.analyticsEvent.count({ where: { type: "ADD_TO_CART" } }),
     ]);
 
-    // Provide robust realistic funnel: if real events are new/sparse, baseline from actual order volume
     const estimatedBaselineVisitors = Math.max(pageViewCount, totalOrdersCount > 0 ? totalOrdersCount * 38 : 120);
     const estimatedBaselineCarts = Math.max(addToCartCount, totalOrdersCount > 0 ? Math.round(totalOrdersCount * 3.8) : 24);
-    const completedOrdersCount = totalOrdersCount;
 
     const cartConversionRate =
       estimatedBaselineVisitors > 0
         ? ((estimatedBaselineCarts / estimatedBaselineVisitors) * 100).toFixed(1)
         : "0.0";
-
     const checkoutConversionRate =
       estimatedBaselineCarts > 0
-        ? ((completedOrdersCount / estimatedBaselineCarts) * 100).toFixed(1)
+        ? ((totalOrdersCount / estimatedBaselineCarts) * 100).toFixed(1)
         : "0.0";
-
     const overallConversionRate =
       estimatedBaselineVisitors > 0
-        ? ((completedOrdersCount / estimatedBaselineVisitors) * 100).toFixed(1)
+        ? ((totalOrdersCount / estimatedBaselineVisitors) * 100).toFixed(1)
         : "0.0";
 
     return NextResponse.json({
       success: true,
-      salesOverview: {
-        todayRevenue,
-        todayOrdersCount,
-        monthRevenue,
-        monthOrdersCount,
-        totalRevenue,
-        totalOrdersCount,
-        pendingCount,
-        processingCount,
-        shippedCount,
-        deliveredCount,
-        cancelledCount,
-        averageOrderValue: totalOrdersCount > 0 ? Math.round(totalRevenue / Math.max(1, totalOrdersCount - cancelledCount)) : 0,
-        cancellationRate: totalOrdersCount > 0 ? ((cancelledCount / totalOrdersCount) * 100).toFixed(1) : "0.0",
-        deliverySuccessRate: totalOrdersCount > 0 ? ((deliveredCount / totalOrdersCount) * 100).toFixed(1) : "0.0",
-        dailyTrend: Object.values(dailyMap),
-      },
-      netProfitCalculator: {
-        grossRevenue: totalRevenue,
-        totalCogs: Math.round(totalCogs),
-        totalDeliveryExpense: Math.round(totalDeliveryExpense),
+      settings: {
         marketingCostMonthly,
-        returnLosses,
-        netProfit: Math.round(netProfit),
-        profitMargin,
+        employeeFeesMonthly,
+        otherCostsMonthly,
         defaultBuyingCostPercent,
         returnLossPerOrder,
       },
+      segments: segmentsResult,
       topPerforming: {
         topProducts,
         topCategories,
@@ -302,7 +367,7 @@ export async function GET(request: Request) {
       conversionFunnel: {
         visitorsCount: estimatedBaselineVisitors,
         addToCartCount: estimatedBaselineCarts,
-        ordersCount: completedOrdersCount,
+        ordersCount: totalOrdersCount,
         cartConversionRate,
         checkoutConversionRate,
         overallConversionRate,
@@ -311,5 +376,46 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("Error fetching analytics data:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+
+// POST: Update operational expense configurations (Marketing, Employee Fees, Other Costs, COGS %)
+export async function POST(request: Request) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const {
+      marketingCostMonthly,
+      employeeFeesMonthly,
+      otherCostsMonthly,
+      defaultBuyingCostPercent,
+      returnLossPerOrder,
+    } = body;
+
+    const updates: Record<string, string> = {};
+    if (marketingCostMonthly !== undefined) updates["MARKETING_COST_MONTHLY"] = String(marketingCostMonthly);
+    if (employeeFeesMonthly !== undefined) updates["EMPLOYEE_FEES_MONTHLY"] = String(employeeFeesMonthly);
+    if (otherCostsMonthly !== undefined) updates["OTHER_COSTS_MONTHLY"] = String(otherCostsMonthly);
+    if (defaultBuyingCostPercent !== undefined) updates["DEFAULT_BUYING_COST_PERCENT"] = String(defaultBuyingCostPercent);
+    if (returnLossPerOrder !== undefined) updates["RETURN_LOSS_PER_ORDER"] = String(returnLossPerOrder);
+
+    await prisma.$transaction(
+      Object.entries(updates).map(([key, value]) =>
+        prisma.systemSetting.upsert({
+          where: { key },
+          update: { value },
+          create: { key, value },
+        })
+      )
+    );
+
+    return NextResponse.json({ success: true, message: "অপারেটিং খরচের তথ্য সফলভাবে সেভ করা হয়েছে।" });
+  } catch (error) {
+    console.error("Error saving analytics expense settings:", error);
+    return NextResponse.json({ error: "Failed to update settings" }, { status: 500 });
   }
 }
