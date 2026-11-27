@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { logModeratorAction } from "@/lib/moderatorLogger";
 
 export const dynamic = "force-dynamic";
 
-// 1. GET: Fetch all products (both active & inactive) for admin catalog manager
+// 1. GET: Fetch all products (both active & inactive) for admin/moderator catalog manager
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    if (!user || user.role !== "ADMIN") {
+    if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
       return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
     }
 
@@ -34,7 +35,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
-    if (!user || user.role !== "ADMIN") {
+    if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
       return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
     }
 
@@ -136,6 +137,20 @@ export async function POST(request: Request) {
 
       return product;
     });
+
+    if (user.role === "MODERATOR") {
+      await logModeratorAction({
+        moderatorId: user.id,
+        actionType: "PRODUCT_ADD",
+        entityId: newProduct.id,
+        details: `নতুন প্রোডাক্ট যোগ করেছেন: "${newProduct.name}" (SKU: ${newProduct.sku})`,
+        metadata: {
+          productName: newProduct.name,
+          sku: newProduct.sku,
+          price: newProduct.price,
+        },
+      });
+    }
 
     return NextResponse.json({
       success: true,

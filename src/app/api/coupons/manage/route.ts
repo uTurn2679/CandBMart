@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { logModeratorAction } from "@/lib/moderatorLogger";
 
-// GET: List all coupons (Admin only)
+// GET: List all coupons (Admin & Moderator)
 export async function GET() {
   try {
     const user = await getCurrentUser();
-    if (!user || user.role !== "ADMIN") {
+    if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
       return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
     }
 
@@ -21,11 +22,11 @@ export async function GET() {
   }
 }
 
-// POST: Create a new coupon (Admin only)
+// POST: Create a new coupon (Admin & Moderator)
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
-    if (!user || user.role !== "ADMIN") {
+    if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
       return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
     }
 
@@ -71,6 +72,20 @@ export async function POST(request: Request) {
         isActive: true,
       },
     });
+
+    if (user.role === "MODERATOR") {
+      await logModeratorAction({
+        moderatorId: user.id,
+        actionType: "COUPON_CREATE",
+        entityId: coupon.id,
+        details: `নতুন কুপন কোড তৈরি করেছেন: "${coupon.code}" (${coupon.discountValue} ${coupon.discountType === "PERCENTAGE" ? "%" : "TK"})`,
+        metadata: {
+          code: coupon.code,
+          discountType: coupon.discountType,
+          discountValue: coupon.discountValue,
+        },
+      });
+    }
 
     return NextResponse.json({
       success: true,

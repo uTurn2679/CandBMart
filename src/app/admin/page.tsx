@@ -6,6 +6,7 @@ import AdminTopBar from "@/components/admin/AdminTopBar";
 import AnalyticsDashboard from "@/components/admin/AnalyticsDashboard";
 import CustomersManagement from "@/components/admin/CustomersManagement";
 import CourierCheckWidget from "@/components/admin/CourierCheckWidget";
+import ModeratorTracking from "@/components/admin/ModeratorTracking";
 import InvoiceModal from "@/components/InvoiceModal";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -32,15 +33,16 @@ import {
   MessageSquare,
   FileText,
   Printer,
-  Mail
+  Mail,
+  UserCheck
 } from "lucide-react";
 
 export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
-  // Tab navigation: "ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS"
-  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS">("ANALYTICS");
+  // Tab navigation: "ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS" | "MODERATORS"
+  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS" | "MODERATORS">("ANALYTICS");
 
   // Reviews Tab state
   const [allReviews, setAllReviews] = useState<any[]>([]);
@@ -198,7 +200,11 @@ export default function AdminDashboard() {
   // Initial redirect if not authorized
   useEffect(() => {
     if (!authLoading) {
-      if (!user || user.role !== "ADMIN") {
+      if (!user) {
+        router.push("/signin");
+      } else if (user.role === "MODERATOR") {
+        router.push("/moderator");
+      } else if (user.role !== "ADMIN") {
         router.push("/");
       }
     }
@@ -1010,6 +1016,18 @@ export default function AdminDashboard() {
                 {allReviews.length}
               </span>
             )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab("MODERATORS")}
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+              activeTab === "MODERATORS"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+            }`}
+          >
+            <UserCheck size={16} />
+            <span>মডারেটর ট্র্যাকিং (Moderator Track)</span>
           </button>
 
           <button
@@ -2893,6 +2911,9 @@ export default function AdminDashboard() {
 
           </div>
         )}
+
+        {/* ================================== TAB 7: MODERATOR TRACKING ================================== */}
+        {activeTab === "MODERATORS" && <ModeratorTracking />}
 
         {/* Quick Restock Modal */}
         {quickRestockProduct && (

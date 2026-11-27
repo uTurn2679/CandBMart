@@ -8,19 +8,22 @@ generator client {
 }
 
 model User {
-  id               String         @id @default(uuid())
+  id               String            @id @default(uuid())
   name             String?
-  email            String?        @unique
-  phone_number     String?        @unique
+  username         String?           @unique
+  email            String?           @unique
+  phone_number     String?           @unique
   address          String?
   passwordHash     String?
-  isPhoneVerified  Boolean        @default(false)
-  isEmailVerified  Boolean        @default(false)
-  role             String         @default("USER") // "USER" or "ADMIN"
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
-  orders           Order[]
-  paymentsVerified Payment[]      @relation("VerifiedByAdmin")
+  isPhoneVerified  Boolean           @default(false)
+  isEmailVerified  Boolean           @default(false)
+  role             String            @default("USER") // "USER", "ADMIN", "MODERATOR"
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  orders           Order[]           @relation("UserOrders")
+  moderatedOrders  Order[]           @relation("ModeratorOrders")
+  moderatorActions ModeratorAction[]
+  paymentsVerified Payment[]         @relation("VerifiedByAdmin")
 }
 
 model Otp {
@@ -130,7 +133,9 @@ model Order {
   id              String          @id @default(uuid())
   orderNumber     String          @unique
   userId          String?
-  user            User?           @relation(fields: [userId], references: [id])
+  user            User?           @relation("UserOrders", fields: [userId], references: [id])
+  moderatorId     String?
+  moderator       User?           @relation("ModeratorOrders", fields: [moderatorId], references: [id], onDelete: SetNull)
   
   // Customer Info snapshot
   customerName    String
@@ -216,4 +221,17 @@ model AnalyticsEvent {
   createdAt DateTime @default(now())
 
   @@index([type, createdAt])
+}
+
+model ModeratorAction {
+  id          String   @id @default(uuid())
+  moderatorId String
+  moderator   User     @relation(fields: [moderatorId], references: [id], onDelete: Cascade)
+  actionType  String   // "ORDER_CREATE", "ORDER_STATUS_UPDATE", "PRODUCT_ADD", "PRODUCT_UPDATE", "COUPON_CREATE", "COUPON_DELETE"
+  entityId    String?
+  details     String
+  metadata    String?  // JSON string
+  createdAt   DateTime @default(now())
+
+  @@index([moderatorId, createdAt])
 }

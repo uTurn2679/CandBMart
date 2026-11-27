@@ -32,14 +32,20 @@ export default function SignInPage() {
 
   useEffect(() => {
     if (user) {
-      router.push("/");
+      if (user.role === "ADMIN") {
+        router.push("/admin");
+      } else if (user.role === "MODERATOR") {
+        router.push("/moderator");
+      } else {
+        router.push("/");
+      }
     }
   }, [user, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier || !loginPassword) {
-      setErrorMsg("ইমেইল/ফোন নম্বর এবং পাসওয়ার্ড দিন।");
+      setErrorMsg("ইউজার আইডি/ফোন নম্বর/ইমেইল এবং পাসওয়ার্ড দিন।");
       return;
     }
     setErrorMsg("");
@@ -57,8 +63,14 @@ export default function SignInPage() {
         setSuccessMsg("লগইন সফল হয়েছে! ড্যাশবোর্ডে নিয়ে যাওয়া হচ্ছে...");
         await refreshUser();
         setTimeout(() => {
-          router.push("/");
-        }, 800);
+          if (data.user?.role === "ADMIN") {
+            router.push("/admin");
+          } else if (data.user?.role === "MODERATOR") {
+            router.push("/moderator");
+          } else {
+            router.push("/");
+          }
+        }, 600);
       } else {
         setErrorMsg(data.error || "লগইন ব্যর্থ হয়েছে। তথ্য যাচাই করুন।");
       }
@@ -183,13 +195,13 @@ export default function SignInPage() {
               <div>
                 <label className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                   <Mail size={13} className="text-brand-orange" />
-                  <span>ইমেইল অথবা মোবাইল নম্বর</span>
+                  <span>ইউজার আইডি / ইমেইল / মোবাইল নম্বর</span>
                 </label>
                 <input
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="e.g. user@gmail.com অথবা 017XXXXXXXX"
+                  placeholder="e.g. mod_user, 017XXXXXXXX বা ইমেইল"
                   required
                   className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 text-xs font-semibold outline-none focus:border-brand-orange transition text-zinc-900 dark:text-white"
                 />

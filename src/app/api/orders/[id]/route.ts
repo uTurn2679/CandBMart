@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import { sendOrderNotification } from "@/lib/notifications";
+import { logModeratorAction } from "@/lib/moderatorLogger";
 
 // 1. GET: Fetch order tracking timeline & details
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -63,8 +64,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
     const user = await getCurrentUser();
 
-    // Authorization check
-    if (!user || user.role !== "ADMIN") {
+    // Authorization check (Both Admin and Moderator can manage orders)
+    if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
       return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
     }
 
@@ -84,6 +85,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const updateData: any = {};
     const trackingHistoryCreate: any = [];
 
+    // Track moderator assignment
+    if (user.role === "MODERATOR") {
+      updateData.moderatorId = user.id;
+    }
+
     // Process order status update
     if (orderStatus) {
       if (!["PENDING", "PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"].includes(orderStatus)) {
@@ -91,9 +97,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       updateData.orderStatus = orderStatus;
       
+      const statusNoteText = notes || (user.role === "MODERATOR" 
+        ? `Order status updated to ${orderStatus.toLowerCase()} by Moderator (${user.name || user.username || "Staff"}).`
+        : `Order status updated to ${orderStatus.toLowerCase()}.`);
+
       trackingHistoryCreate.push({
         status: orderStatus,
-        notes: notes || `Order status updated to ${orderStatus.toLowerCase()}.`,
+        notes: statusNoteText,
       });
     }
 
@@ -156,6 +166,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         status: orderStatus as any,
         notes: notes || undefined,
       }).catch((e) => console.error("Notification dispatch error:", e));
+    }
+
+    // Log action if updated by a moderator
+    if (user.role === "MODERATOR") {
+      logModeratorAction({
+        moderatorId: user.id,
+        actionType: "ORDER_STATUS_UPDATE",
+        entityId: updatedOrder.id,
+        details: `Order #${updatedOrder.orderNumber} status changed from ${order.orderStatus} to ${orderStatus || order.orderStatus}`,
+        metadata: {
+          orderNumber: updatedOrder.orderNumber,
+          previousStatus: order.orderStatus,
+          newStatus: orderStatus || order.orderStatus,
+          totalAmount: updatedOrder.totalAmount,
+        },
+      }).catch((e) => console.error("Moderator log error:", e));
     }
 
     return NextResponse.json({

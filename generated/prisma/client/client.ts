@@ -111,3 +111,8 @@ export type SystemSetting = Prisma.SystemSettingModel
  * 
  */
 export type AnalyticsEvent = Prisma.AnalyticsEventModel
+/**
+ * Model ModeratorAction
+ * 
+ */
+export type ModeratorAction = Prisma.ModeratorActionModel

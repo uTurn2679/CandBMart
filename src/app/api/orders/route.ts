@@ -16,8 +16,8 @@ export async function GET(request: Request) {
 
     const query: any = {};
 
-    // Filter by user unless they are admin (who can see all orders)
-    if (user.role !== "ADMIN") {
+    // Filter by user unless they are admin or moderator (who can view orders list)
+    if (user.role !== "ADMIN" && user.role !== "MODERATOR") {
       query.userId = user.id;
     }
 
@@ -26,8 +26,9 @@ export async function GET(request: Request) {
       query.orderStatus = status;
     }
 
-    // By default for ADMIN, only show last 4 days unless specific timeframe or 'all' is requested
-    const effectiveDays = daysParam !== null ? daysParam : (user.role === "ADMIN" ? "4" : "all");
+    // By default for staff (admin/moderator), only show last 4 days unless specific timeframe or 'all' is requested
+    const isStaff = user.role === "ADMIN" || user.role === "MODERATOR";
+    const effectiveDays = daysParam !== null ? daysParam : (isStaff ? "4" : "all");
     if (effectiveDays && effectiveDays !== "all") {
       const numDays = parseInt(effectiveDays, 10);
       if (!isNaN(numDays) && numDays > 0) {
@@ -56,6 +57,9 @@ export async function GET(request: Request) {
             },
           },
           payment: true,
+          moderator: {
+            select: { id: true, name: true, username: true },
+          },
           trackingHistory: true,
         },
         orderBy: { createdAt: "desc" },

@@ -6,6 +6,7 @@ import { X, Lock, Mail, Phone, User, Key, MapPin } from "lucide-react";
 export interface UserType {
   id: string;
   name: string;
+  username?: string | null;
   email: string | null;
   phone_number: string | null;
   address: string | null;

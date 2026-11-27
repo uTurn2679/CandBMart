@@ -13,9 +13,16 @@ export async function POST(request: Request) {
     const cleanIdentifier = identifier.trim();
     const isEmail = cleanIdentifier.includes("@");
 
-    // Retrieve user by email or phone
-    const user = await prisma.user.findUnique({
-      where: isEmail ? { email: cleanIdentifier.toLowerCase() } : { phone_number: cleanIdentifier },
+    // Retrieve user by username, email or phone
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { username: cleanIdentifier },
+          { username: cleanIdentifier.toLowerCase() },
+          { email: cleanIdentifier.toLowerCase() },
+          { phone_number: cleanIdentifier },
+        ],
+      },
     });
 
     if (!user || !user.passwordHash) {
@@ -37,6 +44,7 @@ export async function POST(request: Request) {
       user: {
         id: user.id,
         name: user.name,
+        username: user.username,
         email: user.email,
         phone_number: user.phone_number,
         address: user.address,

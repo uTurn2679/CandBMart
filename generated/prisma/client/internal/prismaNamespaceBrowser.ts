@@ -64,7 +64,8 @@ export const ModelName = {
   Payment: 'Payment',
   OrderTracking: 'OrderTracking',
   SystemSetting: 'SystemSetting',
-  AnalyticsEvent: 'AnalyticsEvent'
+  AnalyticsEvent: 'AnalyticsEvent',
+  ModeratorAction: 'ModeratorAction'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -86,6 +87,7 @@ export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof
 export const UserScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  username: 'username',
   email: 'email',
   phone_number: 'phone_number',
   address: 'address',
@@ -213,6 +215,7 @@ export const OrderScalarFieldEnum = {
   id: 'id',
   orderNumber: 'orderNumber',
   userId: 'userId',
+  moderatorId: 'moderatorId',
   customerName: 'customerName',
   customerPhone: 'customerPhone',
   customerEmail: 'customerEmail',
@@ -295,6 +298,19 @@ export const AnalyticsEventScalarFieldEnum = {
 } as const
 
 export type AnalyticsEventScalarFieldEnum = (typeof AnalyticsEventScalarFieldEnum)[keyof typeof AnalyticsEventScalarFieldEnum]
+
+
+export const ModeratorActionScalarFieldEnum = {
+  id: 'id',
+  moderatorId: 'moderatorId',
+  actionType: 'actionType',
+  entityId: 'entityId',
+  details: 'details',
+  metadata: 'metadata',
+  createdAt: 'createdAt'
+} as const
+
+export type ModeratorActionScalarFieldEnum = (typeof ModeratorActionScalarFieldEnum)[keyof typeof ModeratorActionScalarFieldEnum]
 
 
 export const SortOrder = {

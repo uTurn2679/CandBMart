@@ -397,7 +397,8 @@ export const ModelName = {
   Payment: 'Payment',
   OrderTracking: 'OrderTracking',
   SystemSetting: 'SystemSetting',
-  AnalyticsEvent: 'AnalyticsEvent'
+  AnalyticsEvent: 'AnalyticsEvent',
+  ModeratorAction: 'ModeratorAction'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -413,7 +414,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "otp" | "category" | "product" | "productImage" | "productVariant" | "review" | "coupon" | "order" | "orderItem" | "payment" | "orderTracking" | "systemSetting" | "analyticsEvent"
+    modelProps: "user" | "otp" | "category" | "product" | "productImage" | "productVariant" | "review" | "coupon" | "order" | "orderItem" | "payment" | "orderTracking" | "systemSetting" | "analyticsEvent" | "moderatorAction"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1453,6 +1454,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ModeratorAction: {
+      payload: Prisma.$ModeratorActionPayload<ExtArgs>
+      fields: Prisma.ModeratorActionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ModeratorActionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ModeratorActionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>
+        }
+        findFirst: {
+          args: Prisma.ModeratorActionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ModeratorActionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>
+        }
+        findMany: {
+          args: Prisma.ModeratorActionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>[]
+        }
+        create: {
+          args: Prisma.ModeratorActionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>
+        }
+        createMany: {
+          args: Prisma.ModeratorActionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ModeratorActionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>[]
+        }
+        delete: {
+          args: Prisma.ModeratorActionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>
+        }
+        update: {
+          args: Prisma.ModeratorActionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>
+        }
+        deleteMany: {
+          args: Prisma.ModeratorActionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ModeratorActionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ModeratorActionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>[]
+        }
+        upsert: {
+          args: Prisma.ModeratorActionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ModeratorActionPayload>
+        }
+        aggregate: {
+          args: Prisma.ModeratorActionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateModeratorAction>
+        }
+        groupBy: {
+          args: Prisma.ModeratorActionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ModeratorActionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ModeratorActionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ModeratorActionCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1495,6 +1570,7 @@ export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof
 export const UserScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  username: 'username',
   email: 'email',
   phone_number: 'phone_number',
   address: 'address',
@@ -1622,6 +1698,7 @@ export const OrderScalarFieldEnum = {
   id: 'id',
   orderNumber: 'orderNumber',
   userId: 'userId',
+  moderatorId: 'moderatorId',
   customerName: 'customerName',
   customerPhone: 'customerPhone',
   customerEmail: 'customerEmail',
@@ -1704,6 +1781,19 @@ export const AnalyticsEventScalarFieldEnum = {
 } as const
 
 export type AnalyticsEventScalarFieldEnum = (typeof AnalyticsEventScalarFieldEnum)[keyof typeof AnalyticsEventScalarFieldEnum]
+
+
+export const ModeratorActionScalarFieldEnum = {
+  id: 'id',
+  moderatorId: 'moderatorId',
+  actionType: 'actionType',
+  entityId: 'entityId',
+  details: 'details',
+  metadata: 'metadata',
+  createdAt: 'createdAt'
+} as const
+
+export type ModeratorActionScalarFieldEnum = (typeof ModeratorActionScalarFieldEnum)[keyof typeof ModeratorActionScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1922,6 +2012,7 @@ export type GlobalOmitConfig = {
   orderTracking?: Prisma.OrderTrackingOmit
   systemSetting?: Prisma.SystemSettingOmit
   analyticsEvent?: Prisma.AnalyticsEventOmit
+  moderatorAction?: Prisma.ModeratorActionOmit
 }
 
 /* Types for Logging */

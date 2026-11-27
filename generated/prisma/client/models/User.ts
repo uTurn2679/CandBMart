@@ -27,6 +27,7 @@ export type AggregateUser = {
 export type UserMinAggregateOutputType = {
   id: string | null
   name: string | null
+  username: string | null
   email: string | null
   phone_number: string | null
   address: string | null
@@ -41,6 +42,7 @@ export type UserMinAggregateOutputType = {
 export type UserMaxAggregateOutputType = {
   id: string | null
   name: string | null
+  username: string | null
   email: string | null
   phone_number: string | null
   address: string | null
@@ -55,6 +57,7 @@ export type UserMaxAggregateOutputType = {
 export type UserCountAggregateOutputType = {
   id: number
   name: number
+  username: number
   email: number
   phone_number: number
   address: number
@@ -71,6 +74,7 @@ export type UserCountAggregateOutputType = {
 export type UserMinAggregateInputType = {
   id?: true
   name?: true
+  username?: true
   email?: true
   phone_number?: true
   address?: true
@@ -85,6 +89,7 @@ export type UserMinAggregateInputType = {
 export type UserMaxAggregateInputType = {
   id?: true
   name?: true
+  username?: true
   email?: true
   phone_number?: true
   address?: true
@@ -99,6 +104,7 @@ export type UserMaxAggregateInputType = {
 export type UserCountAggregateInputType = {
   id?: true
   name?: true
+  username?: true
   email?: true
   phone_number?: true
   address?: true
@@ -186,6 +192,7 @@ export type UserGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
 export type UserGroupByOutputType = {
   id: string
   name: string | null
+  username: string | null
   email: string | null
   phone_number: string | null
   address: string | null
@@ -221,6 +228,7 @@ export type UserWhereInput = {
   NOT?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
   id?: Prisma.StringFilter<"User"> | string
   name?: Prisma.StringNullableFilter<"User"> | string | null
+  username?: Prisma.StringNullableFilter<"User"> | string | null
   email?: Prisma.StringNullableFilter<"User"> | string | null
   phone_number?: Prisma.StringNullableFilter<"User"> | string | null
   address?: Prisma.StringNullableFilter<"User"> | string | null
@@ -231,12 +239,15 @@ export type UserWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   orders?: Prisma.OrderListRelationFilter
+  moderatedOrders?: Prisma.OrderListRelationFilter
+  moderatorActions?: Prisma.ModeratorActionListRelationFilter
   paymentsVerified?: Prisma.PaymentListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrderInput | Prisma.SortOrder
+  username?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   phone_number?: Prisma.SortOrderInput | Prisma.SortOrder
   address?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -247,11 +258,14 @@ export type UserOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   orders?: Prisma.OrderOrderByRelationAggregateInput
+  moderatedOrders?: Prisma.OrderOrderByRelationAggregateInput
+  moderatorActions?: Prisma.ModeratorActionOrderByRelationAggregateInput
   paymentsVerified?: Prisma.PaymentOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  username?: string
   email?: string
   phone_number?: string
   AND?: Prisma.UserWhereInput | Prisma.UserWhereInput[]
@@ -266,12 +280,15 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   orders?: Prisma.OrderListRelationFilter
+  moderatedOrders?: Prisma.OrderListRelationFilter
+  moderatorActions?: Prisma.ModeratorActionListRelationFilter
   paymentsVerified?: Prisma.PaymentListRelationFilter
-}, "id" | "email" | "phone_number">
+}, "id" | "username" | "email" | "phone_number">
 
 export type UserOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrderInput | Prisma.SortOrder
+  username?: Prisma.SortOrderInput | Prisma.SortOrder
   email?: Prisma.SortOrderInput | Prisma.SortOrder
   phone_number?: Prisma.SortOrderInput | Prisma.SortOrder
   address?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -292,6 +309,7 @@ export type UserScalarWhereWithAggregatesInput = {
   NOT?: Prisma.UserScalarWhereWithAggregatesInput | Prisma.UserScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"User"> | string
   name?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  username?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   email?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   phone_number?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   address?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
@@ -306,6 +324,7 @@ export type UserScalarWhereWithAggregatesInput = {
 export type UserCreateInput = {
   id?: string
   name?: string | null
+  username?: string | null
   email?: string | null
   phone_number?: string | null
   address?: string | null
@@ -316,12 +335,15 @@ export type UserCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
+  moderatedOrders?: Prisma.OrderCreateNestedManyWithoutModeratorInput
+  moderatorActions?: Prisma.ModeratorActionCreateNestedManyWithoutModeratorInput
   paymentsVerified?: Prisma.PaymentCreateNestedManyWithoutVerifiedByInput
 }
 
 export type UserUncheckedCreateInput = {
   id?: string
   name?: string | null
+  username?: string | null
   email?: string | null
   phone_number?: string | null
   address?: string | null
@@ -332,12 +354,15 @@ export type UserUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
+  moderatedOrders?: Prisma.OrderUncheckedCreateNestedManyWithoutModeratorInput
+  moderatorActions?: Prisma.ModeratorActionUncheckedCreateNestedManyWithoutModeratorInput
   paymentsVerified?: Prisma.PaymentUncheckedCreateNestedManyWithoutVerifiedByInput
 }
 
 export type UserUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -348,12 +373,15 @@ export type UserUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
+  moderatedOrders?: Prisma.OrderUpdateManyWithoutModeratorNestedInput
+  moderatorActions?: Prisma.ModeratorActionUpdateManyWithoutModeratorNestedInput
   paymentsVerified?: Prisma.PaymentUpdateManyWithoutVerifiedByNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -364,12 +392,15 @@ export type UserUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
+  moderatedOrders?: Prisma.OrderUncheckedUpdateManyWithoutModeratorNestedInput
+  moderatorActions?: Prisma.ModeratorActionUncheckedUpdateManyWithoutModeratorNestedInput
   paymentsVerified?: Prisma.PaymentUncheckedUpdateManyWithoutVerifiedByNestedInput
 }
 
 export type UserCreateManyInput = {
   id?: string
   name?: string | null
+  username?: string | null
   email?: string | null
   phone_number?: string | null
   address?: string | null
@@ -384,6 +415,7 @@ export type UserCreateManyInput = {
 export type UserUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -398,6 +430,7 @@ export type UserUpdateManyMutationInput = {
 export type UserUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -412,6 +445,7 @@ export type UserUncheckedUpdateManyInput = {
 export type UserCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  username?: Prisma.SortOrder
   email?: Prisma.SortOrder
   phone_number?: Prisma.SortOrder
   address?: Prisma.SortOrder
@@ -426,6 +460,7 @@ export type UserCountOrderByAggregateInput = {
 export type UserMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  username?: Prisma.SortOrder
   email?: Prisma.SortOrder
   phone_number?: Prisma.SortOrder
   address?: Prisma.SortOrder
@@ -440,6 +475,7 @@ export type UserMaxOrderByAggregateInput = {
 export type UserMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  username?: Prisma.SortOrder
   email?: Prisma.SortOrder
   phone_number?: Prisma.SortOrder
   address?: Prisma.SortOrder
@@ -454,6 +490,11 @@ export type UserMinOrderByAggregateInput = {
 export type UserNullableScalarRelationFilter = {
   is?: Prisma.UserWhereInput | null
   isNot?: Prisma.UserWhereInput | null
+}
+
+export type UserScalarRelationFilter = {
+  is?: Prisma.UserWhereInput
+  isNot?: Prisma.UserWhereInput
 }
 
 export type StringFieldUpdateOperationsInput = {
@@ -478,6 +519,12 @@ export type UserCreateNestedOneWithoutOrdersInput = {
   connect?: Prisma.UserWhereUniqueInput
 }
 
+export type UserCreateNestedOneWithoutModeratedOrdersInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutModeratedOrdersInput, Prisma.UserUncheckedCreateWithoutModeratedOrdersInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutModeratedOrdersInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
 export type UserUpdateOneWithoutOrdersNestedInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutOrdersInput, Prisma.UserUncheckedCreateWithoutOrdersInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutOrdersInput
@@ -486,6 +533,16 @@ export type UserUpdateOneWithoutOrdersNestedInput = {
   delete?: Prisma.UserWhereInput | boolean
   connect?: Prisma.UserWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutOrdersInput, Prisma.UserUpdateWithoutOrdersInput>, Prisma.UserUncheckedUpdateWithoutOrdersInput>
+}
+
+export type UserUpdateOneWithoutModeratedOrdersNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutModeratedOrdersInput, Prisma.UserUncheckedCreateWithoutModeratedOrdersInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutModeratedOrdersInput
+  upsert?: Prisma.UserUpsertWithoutModeratedOrdersInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutModeratedOrdersInput, Prisma.UserUpdateWithoutModeratedOrdersInput>, Prisma.UserUncheckedUpdateWithoutModeratedOrdersInput>
 }
 
 export type UserCreateNestedOneWithoutPaymentsVerifiedInput = {
@@ -504,9 +561,24 @@ export type UserUpdateOneWithoutPaymentsVerifiedNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutPaymentsVerifiedInput, Prisma.UserUpdateWithoutPaymentsVerifiedInput>, Prisma.UserUncheckedUpdateWithoutPaymentsVerifiedInput>
 }
 
+export type UserCreateNestedOneWithoutModeratorActionsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutModeratorActionsInput, Prisma.UserUncheckedCreateWithoutModeratorActionsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutModeratorActionsInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutModeratorActionsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutModeratorActionsInput, Prisma.UserUncheckedCreateWithoutModeratorActionsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutModeratorActionsInput
+  upsert?: Prisma.UserUpsertWithoutModeratorActionsInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutModeratorActionsInput, Prisma.UserUpdateWithoutModeratorActionsInput>, Prisma.UserUncheckedUpdateWithoutModeratorActionsInput>
+}
+
 export type UserCreateWithoutOrdersInput = {
   id?: string
   name?: string | null
+  username?: string | null
   email?: string | null
   phone_number?: string | null
   address?: string | null
@@ -516,12 +588,15 @@ export type UserCreateWithoutOrdersInput = {
   role?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  moderatedOrders?: Prisma.OrderCreateNestedManyWithoutModeratorInput
+  moderatorActions?: Prisma.ModeratorActionCreateNestedManyWithoutModeratorInput
   paymentsVerified?: Prisma.PaymentCreateNestedManyWithoutVerifiedByInput
 }
 
 export type UserUncheckedCreateWithoutOrdersInput = {
   id?: string
   name?: string | null
+  username?: string | null
   email?: string | null
   phone_number?: string | null
   address?: string | null
@@ -531,12 +606,55 @@ export type UserUncheckedCreateWithoutOrdersInput = {
   role?: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  moderatedOrders?: Prisma.OrderUncheckedCreateNestedManyWithoutModeratorInput
+  moderatorActions?: Prisma.ModeratorActionUncheckedCreateNestedManyWithoutModeratorInput
   paymentsVerified?: Prisma.PaymentUncheckedCreateNestedManyWithoutVerifiedByInput
 }
 
 export type UserCreateOrConnectWithoutOrdersInput = {
   where: Prisma.UserWhereUniqueInput
   create: Prisma.XOR<Prisma.UserCreateWithoutOrdersInput, Prisma.UserUncheckedCreateWithoutOrdersInput>
+}
+
+export type UserCreateWithoutModeratedOrdersInput = {
+  id?: string
+  name?: string | null
+  username?: string | null
+  email?: string | null
+  phone_number?: string | null
+  address?: string | null
+  passwordHash?: string | null
+  isPhoneVerified?: boolean
+  isEmailVerified?: boolean
+  role?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  orders?: Prisma.OrderCreateNestedManyWithoutUserInput
+  moderatorActions?: Prisma.ModeratorActionCreateNestedManyWithoutModeratorInput
+  paymentsVerified?: Prisma.PaymentCreateNestedManyWithoutVerifiedByInput
+}
+
+export type UserUncheckedCreateWithoutModeratedOrdersInput = {
+  id?: string
+  name?: string | null
+  username?: string | null
+  email?: string | null
+  phone_number?: string | null
+  address?: string | null
+  passwordHash?: string | null
+  isPhoneVerified?: boolean
+  isEmailVerified?: boolean
+  role?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
+  moderatorActions?: Prisma.ModeratorActionUncheckedCreateNestedManyWithoutModeratorInput
+  paymentsVerified?: Prisma.PaymentUncheckedCreateNestedManyWithoutVerifiedByInput
+}
+
+export type UserCreateOrConnectWithoutModeratedOrdersInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutModeratedOrdersInput, Prisma.UserUncheckedCreateWithoutModeratedOrdersInput>
 }
 
 export type UserUpsertWithoutOrdersInput = {
@@ -553,6 +671,7 @@ export type UserUpdateToOneWithWhereWithoutOrdersInput = {
 export type UserUpdateWithoutOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -562,12 +681,15 @@ export type UserUpdateWithoutOrdersInput = {
   role?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  moderatedOrders?: Prisma.OrderUpdateManyWithoutModeratorNestedInput
+  moderatorActions?: Prisma.ModeratorActionUpdateManyWithoutModeratorNestedInput
   paymentsVerified?: Prisma.PaymentUpdateManyWithoutVerifiedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutOrdersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -577,12 +699,62 @@ export type UserUncheckedUpdateWithoutOrdersInput = {
   role?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  moderatedOrders?: Prisma.OrderUncheckedUpdateManyWithoutModeratorNestedInput
+  moderatorActions?: Prisma.ModeratorActionUncheckedUpdateManyWithoutModeratorNestedInput
+  paymentsVerified?: Prisma.PaymentUncheckedUpdateManyWithoutVerifiedByNestedInput
+}
+
+export type UserUpsertWithoutModeratedOrdersInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutModeratedOrdersInput, Prisma.UserUncheckedUpdateWithoutModeratedOrdersInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutModeratedOrdersInput, Prisma.UserUncheckedCreateWithoutModeratedOrdersInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutModeratedOrdersInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutModeratedOrdersInput, Prisma.UserUncheckedUpdateWithoutModeratedOrdersInput>
+}
+
+export type UserUpdateWithoutModeratedOrdersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
+  moderatorActions?: Prisma.ModeratorActionUpdateManyWithoutModeratorNestedInput
+  paymentsVerified?: Prisma.PaymentUpdateManyWithoutVerifiedByNestedInput
+}
+
+export type UserUncheckedUpdateWithoutModeratedOrdersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
+  moderatorActions?: Prisma.ModeratorActionUncheckedUpdateManyWithoutModeratorNestedInput
   paymentsVerified?: Prisma.PaymentUncheckedUpdateManyWithoutVerifiedByNestedInput
 }
 
 export type UserCreateWithoutPaymentsVerifiedInput = {
   id?: string
   name?: string | null
+  username?: string | null
   email?: string | null
   phone_number?: string | null
   address?: string | null
@@ -593,11 +765,14 @@ export type UserCreateWithoutPaymentsVerifiedInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orders?: Prisma.OrderCreateNestedManyWithoutUserInput
+  moderatedOrders?: Prisma.OrderCreateNestedManyWithoutModeratorInput
+  moderatorActions?: Prisma.ModeratorActionCreateNestedManyWithoutModeratorInput
 }
 
 export type UserUncheckedCreateWithoutPaymentsVerifiedInput = {
   id?: string
   name?: string | null
+  username?: string | null
   email?: string | null
   phone_number?: string | null
   address?: string | null
@@ -608,6 +783,8 @@ export type UserUncheckedCreateWithoutPaymentsVerifiedInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
+  moderatedOrders?: Prisma.OrderUncheckedCreateNestedManyWithoutModeratorInput
+  moderatorActions?: Prisma.ModeratorActionUncheckedCreateNestedManyWithoutModeratorInput
 }
 
 export type UserCreateOrConnectWithoutPaymentsVerifiedInput = {
@@ -629,6 +806,7 @@ export type UserUpdateToOneWithWhereWithoutPaymentsVerifiedInput = {
 export type UserUpdateWithoutPaymentsVerifiedInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -639,11 +817,14 @@ export type UserUpdateWithoutPaymentsVerifiedInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
+  moderatedOrders?: Prisma.OrderUpdateManyWithoutModeratorNestedInput
+  moderatorActions?: Prisma.ModeratorActionUpdateManyWithoutModeratorNestedInput
 }
 
 export type UserUncheckedUpdateWithoutPaymentsVerifiedInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -654,6 +835,96 @@ export type UserUncheckedUpdateWithoutPaymentsVerifiedInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
+  moderatedOrders?: Prisma.OrderUncheckedUpdateManyWithoutModeratorNestedInput
+  moderatorActions?: Prisma.ModeratorActionUncheckedUpdateManyWithoutModeratorNestedInput
+}
+
+export type UserCreateWithoutModeratorActionsInput = {
+  id?: string
+  name?: string | null
+  username?: string | null
+  email?: string | null
+  phone_number?: string | null
+  address?: string | null
+  passwordHash?: string | null
+  isPhoneVerified?: boolean
+  isEmailVerified?: boolean
+  role?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  orders?: Prisma.OrderCreateNestedManyWithoutUserInput
+  moderatedOrders?: Prisma.OrderCreateNestedManyWithoutModeratorInput
+  paymentsVerified?: Prisma.PaymentCreateNestedManyWithoutVerifiedByInput
+}
+
+export type UserUncheckedCreateWithoutModeratorActionsInput = {
+  id?: string
+  name?: string | null
+  username?: string | null
+  email?: string | null
+  phone_number?: string | null
+  address?: string | null
+  passwordHash?: string | null
+  isPhoneVerified?: boolean
+  isEmailVerified?: boolean
+  role?: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutUserInput
+  moderatedOrders?: Prisma.OrderUncheckedCreateNestedManyWithoutModeratorInput
+  paymentsVerified?: Prisma.PaymentUncheckedCreateNestedManyWithoutVerifiedByInput
+}
+
+export type UserCreateOrConnectWithoutModeratorActionsInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutModeratorActionsInput, Prisma.UserUncheckedCreateWithoutModeratorActionsInput>
+}
+
+export type UserUpsertWithoutModeratorActionsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutModeratorActionsInput, Prisma.UserUncheckedUpdateWithoutModeratorActionsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutModeratorActionsInput, Prisma.UserUncheckedCreateWithoutModeratorActionsInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutModeratorActionsInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutModeratorActionsInput, Prisma.UserUncheckedUpdateWithoutModeratorActionsInput>
+}
+
+export type UserUpdateWithoutModeratorActionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  orders?: Prisma.OrderUpdateManyWithoutUserNestedInput
+  moderatedOrders?: Prisma.OrderUpdateManyWithoutModeratorNestedInput
+  paymentsVerified?: Prisma.PaymentUpdateManyWithoutVerifiedByNestedInput
+}
+
+export type UserUncheckedUpdateWithoutModeratorActionsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  username?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone_number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  passwordHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isPhoneVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isEmailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  role?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutUserNestedInput
+  moderatedOrders?: Prisma.OrderUncheckedUpdateManyWithoutModeratorNestedInput
+  paymentsVerified?: Prisma.PaymentUncheckedUpdateManyWithoutVerifiedByNestedInput
 }
 
 
@@ -663,11 +934,15 @@ export type UserUncheckedUpdateWithoutPaymentsVerifiedInput = {
 
 export type UserCountOutputType = {
   orders: number
+  moderatedOrders: number
+  moderatorActions: number
   paymentsVerified: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   orders?: boolean | UserCountOutputTypeCountOrdersArgs
+  moderatedOrders?: boolean | UserCountOutputTypeCountModeratedOrdersArgs
+  moderatorActions?: boolean | UserCountOutputTypeCountModeratorActionsArgs
   paymentsVerified?: boolean | UserCountOutputTypeCountPaymentsVerifiedArgs
 }
 
@@ -691,6 +966,20 @@ export type UserCountOutputTypeCountOrdersArgs<ExtArgs extends runtime.Types.Ext
 /**
  * UserCountOutputType without action
  */
+export type UserCountOutputTypeCountModeratedOrdersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.OrderWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountModeratorActionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ModeratorActionWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
 export type UserCountOutputTypeCountPaymentsVerifiedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.PaymentWhereInput
 }
@@ -699,6 +988,7 @@ export type UserCountOutputTypeCountPaymentsVerifiedArgs<ExtArgs extends runtime
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  username?: boolean
   email?: boolean
   phone_number?: boolean
   address?: boolean
@@ -709,6 +999,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   createdAt?: boolean
   updatedAt?: boolean
   orders?: boolean | Prisma.User$ordersArgs<ExtArgs>
+  moderatedOrders?: boolean | Prisma.User$moderatedOrdersArgs<ExtArgs>
+  moderatorActions?: boolean | Prisma.User$moderatorActionsArgs<ExtArgs>
   paymentsVerified?: boolean | Prisma.User$paymentsVerifiedArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
@@ -716,6 +1008,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
 export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  username?: boolean
   email?: boolean
   phone_number?: boolean
   address?: boolean
@@ -730,6 +1023,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  username?: boolean
   email?: boolean
   phone_number?: boolean
   address?: boolean
@@ -744,6 +1038,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
 export type UserSelectScalar = {
   id?: boolean
   name?: boolean
+  username?: boolean
   email?: boolean
   phone_number?: boolean
   address?: boolean
@@ -755,9 +1050,11 @@ export type UserSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "phone_number" | "address" | "passwordHash" | "isPhoneVerified" | "isEmailVerified" | "role" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "username" | "email" | "phone_number" | "address" | "passwordHash" | "isPhoneVerified" | "isEmailVerified" | "role" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   orders?: boolean | Prisma.User$ordersArgs<ExtArgs>
+  moderatedOrders?: boolean | Prisma.User$moderatedOrdersArgs<ExtArgs>
+  moderatorActions?: boolean | Prisma.User$moderatorActionsArgs<ExtArgs>
   paymentsVerified?: boolean | Prisma.User$paymentsVerifiedArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -768,11 +1065,14 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   name: "User"
   objects: {
     orders: Prisma.$OrderPayload<ExtArgs>[]
+    moderatedOrders: Prisma.$OrderPayload<ExtArgs>[]
+    moderatorActions: Prisma.$ModeratorActionPayload<ExtArgs>[]
     paymentsVerified: Prisma.$PaymentPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     name: string | null
+    username: string | null
     email: string | null
     phone_number: string | null
     address: string | null
@@ -1177,6 +1477,8 @@ readonly fields: UserFieldRefs;
 export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   orders<T extends Prisma.User$ordersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$ordersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  moderatedOrders<T extends Prisma.User$moderatedOrdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$moderatedOrdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  moderatorActions<T extends Prisma.User$moderatorActionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$moderatorActionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ModeratorActionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   paymentsVerified<T extends Prisma.User$paymentsVerifiedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$paymentsVerifiedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1209,6 +1511,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
 export interface UserFieldRefs {
   readonly id: Prisma.FieldRef<"User", 'String'>
   readonly name: Prisma.FieldRef<"User", 'String'>
+  readonly username: Prisma.FieldRef<"User", 'String'>
   readonly email: Prisma.FieldRef<"User", 'String'>
   readonly phone_number: Prisma.FieldRef<"User", 'String'>
   readonly address: Prisma.FieldRef<"User", 'String'>
@@ -1632,6 +1935,54 @@ export type User$ordersArgs<ExtArgs extends runtime.Types.Extensions.InternalArg
   take?: number
   skip?: number
   distinct?: Prisma.OrderScalarFieldEnum | Prisma.OrderScalarFieldEnum[]
+}
+
+/**
+ * User.moderatedOrders
+ */
+export type User$moderatedOrdersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Order
+   */
+  select?: Prisma.OrderSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Order
+   */
+  omit?: Prisma.OrderOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.OrderInclude<ExtArgs> | null
+  where?: Prisma.OrderWhereInput
+  orderBy?: Prisma.OrderOrderByWithRelationInput | Prisma.OrderOrderByWithRelationInput[]
+  cursor?: Prisma.OrderWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.OrderScalarFieldEnum | Prisma.OrderScalarFieldEnum[]
+}
+
+/**
+ * User.moderatorActions
+ */
+export type User$moderatorActionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ModeratorAction
+   */
+  select?: Prisma.ModeratorActionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ModeratorAction
+   */
+  omit?: Prisma.ModeratorActionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ModeratorActionInclude<ExtArgs> | null
+  where?: Prisma.ModeratorActionWhereInput
+  orderBy?: Prisma.ModeratorActionOrderByWithRelationInput | Prisma.ModeratorActionOrderByWithRelationInput[]
+  cursor?: Prisma.ModeratorActionWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ModeratorActionScalarFieldEnum | Prisma.ModeratorActionScalarFieldEnum[]
 }
 
 /**
