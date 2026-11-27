@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { sendOrderNotification } from "@/lib/notifications";
 
 export async function POST(
   request: Request,
@@ -85,6 +86,18 @@ export async function POST(
           notes: `Sent to Steadfast Courier. Tracking Code: ${trackingCode}`,
         }
       });
+
+      // Auto-notify customer via SMS / Email
+      sendOrderNotification({
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerEmail: null,
+        totalAmount: Number(order.totalAmount),
+        status: "SHIPPED",
+        courierName: "স্টেডফাস্ট কুরিয়ার (Steadfast)",
+        trackingCode: trackingCode,
+      }).catch((e) => console.error("Notification dispatch error on Steadfast create:", e));
 
       return NextResponse.json({ success: true, trackingCode });
     } else {

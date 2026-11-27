@@ -71,6 +71,13 @@ export default function AdminDashboard() {
   const [pathaoWebhookSecret, setPathaoWebhookSecret] = useState("");
   const [pathaoIsSandbox, setPathaoIsSandbox] = useState(false);
   const [sendingToPathao, setSendingToPathao] = useState(false);
+  // SMS & Notification Settings states
+  const [smsNotificationEnabled, setSmsNotificationEnabled] = useState(false);
+  const [smsGatewayProvider, setSmsGatewayProvider] = useState("BULKSMSBD");
+  const [smsApiKey, setSmsApiKey] = useState("");
+  const [smsSenderId, setSmsSenderId] = useState("");
+  const [emailNotificationEnabled, setEmailNotificationEnabled] = useState(false);
+  const [smtpFromEmail, setSmtpFromEmail] = useState("");
   const [settingsError, setSettingsError] = useState("");
   const [settingsSuccess, setSettingsSuccess] = useState("");
 
@@ -241,6 +248,12 @@ export default function AdminDashboard() {
         setPathaoStoreId(data.settings.PATHAO_STORE_ID || "");
         setPathaoWebhookSecret(data.settings.PATHAO_WEBHOOK_SECRET || "");
         setPathaoIsSandbox(data.settings.PATHAO_IS_SANDBOX === "true");
+        setSmsNotificationEnabled(data.settings.NOTIFICATION_SMS_ENABLED === "true");
+        setSmsGatewayProvider(data.settings.SMS_GATEWAY_PROVIDER || "BULKSMSBD");
+        setSmsApiKey(data.settings.SMS_API_KEY || "");
+        setSmsSenderId(data.settings.SMS_SENDER_ID || "");
+        setEmailNotificationEnabled(data.settings.NOTIFICATION_EMAIL_ENABLED === "true");
+        setSmtpFromEmail(data.settings.SMTP_FROM_EMAIL || "");
       }
     } catch (e) {
       console.error("Failed to load settings");
@@ -416,6 +429,12 @@ export default function AdminDashboard() {
           PATHAO_STORE_ID: pathaoStoreId,
           PATHAO_WEBHOOK_SECRET: pathaoWebhookSecret,
           PATHAO_IS_SANDBOX: pathaoIsSandbox ? "true" : "false",
+          NOTIFICATION_SMS_ENABLED: smsNotificationEnabled ? "true" : "false",
+          SMS_GATEWAY_PROVIDER: smsGatewayProvider,
+          SMS_API_KEY: smsApiKey,
+          SMS_SENDER_ID: smsSenderId,
+          NOTIFICATION_EMAIL_ENABLED: emailNotificationEnabled ? "true" : "false",
+          SMTP_FROM_EMAIL: smtpFromEmail,
         }),
       });
       const data = await res.json();
@@ -609,7 +628,7 @@ export default function AdminDashboard() {
                 )}
               </button>
             </h1>
-            <p className="text-xs text-zinc-400 mt-1 font-semibold">Manage orders, catalog uploads, coupons, and shipping settings</p>
+            <p className="text-xs text-zinc-400 mt-1 font-semibold">Manage orders, catalog uploads, coupons, shipping, and automated notifications</p>
           </div>
           
           {/* Quick Stats overview */}
@@ -667,7 +686,7 @@ export default function AdminDashboard() {
             }`}
           >
             <Settings size={16} />
-            <span>Shipping Settings</span>
+            <span>Shipping & Notifications</span>
           </button>
           
         </div>
@@ -1776,6 +1795,109 @@ export default function AdminDashboard() {
                       পাঠাও মার্চেন্ট প্যানেলে <strong>Developer API ➔ Webhook Integration</strong>-এ গিয়ে এই লিংকটি সেভ করুন। এতে কোনো অর্ডার পাঠাও কুরিয়ারে হ্যান্ডওভার হলে, কুরিয়ার প্রতিনিধি কোথায় আছে, পিকআপ হয়েছে কি না বা ডেলিভারি সম্পন্ন হয়েছে কি না—তা ওয়েবসাইটে অ্যাডমিনের হস্তক্ষেপ ছাড়াই নিজে নিজে আপডেট হয়ে যাবে।
                     </p>
                   </div>
+                </div>
+
+                {/* Customer SMS & Email Notifications Configuration */}
+                <div className="pt-6 border-t border-zinc-100 dark:border-zinc-800 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-black uppercase text-brand-orange tracking-wider flex items-center gap-1.5">
+                        <Bell size={14} />
+                        <span>অটোমেটিক কাস্টমার SMS ও ইমেইল নোটিফিকেশন</span>
+                      </h3>
+                      <p className="text-[10px] text-zinc-400 mt-0.5 font-semibold">
+                        অর্ডার কনফার্ম হলে বা ডেলিভারির জন্য বের হলে ক্রেতার ফোনে অটোমেটিক SMS / ইমেইল চলে যাওয়া
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* SMS Notification Toggle */}
+                  <div className="flex items-center justify-between p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-200/70 dark:border-zinc-800">
+                    <div>
+                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">অটোমেটিক SMS নোটিফিকেশন সক্ষম করুন</p>
+                      <p className="text-[10px] text-zinc-400">অর্ডার নিশ্চিতকরণ, কুরিয়ার বুকিং ও ডেলিভারিতে ক্রেতার মোবাইলে SMS যাবে</p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={smsNotificationEnabled}
+                        onChange={(e) => setSmsNotificationEnabled(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-zinc-200 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-zinc-600 peer-checked:bg-brand-orange"></div>
+                    </label>
+                  </div>
+
+                  {smsNotificationEnabled && (
+                    <div className="space-y-4 p-4 bg-orange-50/40 dark:bg-zinc-950/50 rounded-2xl border border-orange-100 dark:border-zinc-800">
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1">SMS গেটওয়ে প্রোভাইডার (SMS Gateway Provider)</label>
+                        <select
+                          value={smsGatewayProvider}
+                          onChange={(e) => setSmsGatewayProvider(e.target.value)}
+                          className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs font-bold outline-none focus:border-brand-orange transition"
+                        >
+                          <option value="BULKSMSBD">BulkSMSBD (bulksmsbd.net)</option>
+                          <option value="GREENWEB">Greenweb (greenweb.com.bd)</option>
+                          <option value="MIMSMS">MiMSMS (mimsms.com)</option>
+                          <option value="CUSTOM_HTTP">Custom HTTP SMS API</option>
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 mb-1">SMS API Key / Token</label>
+                          <input
+                            type="password"
+                            value={smsApiKey}
+                            onChange={(e) => setSmsApiKey(e.target.value)}
+                            placeholder="আপনার বাল্ক এসএমএস API Key লিখুন"
+                            className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 mb-1">Sender ID / Masking Name (Optional)</label>
+                          <input
+                            type="text"
+                            value={smsSenderId}
+                            onChange={(e) => setSmsSenderId(e.target.value)}
+                            placeholder="যেমন: 88096... অথবা অনুমোদিত প্রেরক নাম"
+                            className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Email Notification Toggle */}
+                  <div className="flex items-center justify-between p-3.5 bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-200/70 dark:border-zinc-800">
+                    <div>
+                      <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">অটোমেটিক ইমেইল নোটিফিকেশন সক্ষম করুন</p>
+                      <p className="text-[10px] text-zinc-400">নিবন্ধিত ক্রেতাদের অ্যাকাউন্টে ইনভয়েস ও স্ট্যাটাস ইমেইল পাঠানো হবে</p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={emailNotificationEnabled}
+                        onChange={(e) => setEmailNotificationEnabled(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-zinc-200 peer-focus:outline-none rounded-full peer dark:bg-zinc-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-zinc-600 peer-checked:bg-brand-orange"></div>
+                    </label>
+                  </div>
+
+                  {emailNotificationEnabled && (
+                    <div className="p-4 bg-orange-50/40 dark:bg-zinc-950/50 rounded-2xl border border-orange-100 dark:border-zinc-800">
+                      <label className="block text-[10px] font-bold text-zinc-500 mb-1">প্রেরক ইমেইল অ্যাড্রেস (Sender From Email)</label>
+                      <input
+                        type="email"
+                        value={smtpFromEmail}
+                        onChange={(e) => setSmtpFromEmail(e.target.value)}
+                        placeholder="noreply@grihokathon.com"
+                        className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <button

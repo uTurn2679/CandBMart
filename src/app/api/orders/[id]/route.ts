@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { sendOrderNotification } from "@/lib/notifications";
 
 // 1. GET: Fetch order tracking timeline & details
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -136,12 +137,25 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         include: {
           items: true,
           payment: true,
+          user: { select: { email: true } },
           trackingHistory: {
             orderBy: { createdAt: "desc" },
           },
         },
       });
     });
+
+    // Auto-send SMS/Email notification if order status changed
+    if (orderStatus && ["PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"].includes(orderStatus)) {
+      sendOrderNotification({
+        orderNumber: updatedOrder.orderNumber,
+        customerName: updatedOrder.customerName,
+        customerPhone: updatedOrder.customerPhone,
+        customerEmail: updatedOrder.user?.email || null,
+        totalAmount: updatedOrder.totalAmount,
+        status: (orderStatus === "PROCESSING" ? "CONFIRMED" : orderStatus) as any,
+      }).catch((e) => console.error("Notification dispatch error:", e));
+    }
 
     return NextResponse.json({
       success: true,

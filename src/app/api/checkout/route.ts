@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { sendOrderNotification } from "@/lib/notifications";
 
 export async function POST(request: Request) {
   try {
@@ -227,6 +228,20 @@ export async function POST(request: Request) {
       }
     } catch (e) {
       console.error("Failed to trigger WhatsApp notification:", e);
+    }
+
+    // 5. Automated Customer Notification (SMS / Email)
+    try {
+      await sendOrderNotification({
+        orderNumber: result.orderNumber,
+        customerName: result.customerName,
+        customerPhone: result.customerPhone,
+        customerEmail: user?.email || null,
+        totalAmount: result.totalAmount,
+        status: "CONFIRMED",
+      });
+    } catch (e) {
+      console.error("Failed to send customer notification:", e);
     }
 
     return NextResponse.json({

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { mapPathaoStatusToInternal } from "@/lib/pathao";
+import { sendOrderNotification } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -118,6 +119,20 @@ export async function POST(request: Request) {
       where: { id: order.id },
       data: updateData,
     });
+
+    // Auto-send SMS/Email notification on courier status change
+    if (["SHIPPED", "DELIVERED"].includes(mapped.orderStatus)) {
+      sendOrderNotification({
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerEmail: null,
+        totalAmount: order.totalAmount,
+        status: mapped.orderStatus as any,
+        courierName: "পাঠাও কুরিয়ার",
+        trackingCode: consignmentId || undefined,
+      }).catch((e) => console.error("Notification error on Pathao webhook:", e));
+    }
 
     console.log(`Successfully auto-synced Order #${order.orderNumber} with Pathao: ${mapped.orderStatus}`);
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getPathaoConfig, getPathaoAccessToken, getPathaoBaseUrl, mapPathaoStatusToInternal } from "@/lib/pathao";
+import { sendOrderNotification } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -106,6 +107,18 @@ export async function POST(
         where: { id: order.id },
         data: { orderStatus: "SHIPPED" },
       });
+
+      // Auto-notify customer via SMS / Email
+      sendOrderNotification({
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerEmail: null,
+        totalAmount: Number(order.totalAmount),
+        status: "SHIPPED",
+        courierName: "পাঠাও কুরিয়ার",
+        trackingCode: consignmentId,
+      }).catch((e) => console.error("Notification dispatch error on Pathao create:", e));
 
       return NextResponse.json({
         success: true,
