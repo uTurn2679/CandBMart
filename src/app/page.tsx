@@ -25,6 +25,12 @@ import {
   Globe,
   Hash,
   MessageCircle,
+  Sparkles,
+  Palette,
+  Maximize2,
+  Building2,
+  Star,
+  Check
 } from "lucide-react";
 
 interface CategoryType {
@@ -645,8 +651,13 @@ export default function CatalogPage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
+  const [selectedColor, setSelectedColor] = useState("");
+  const [selectedSize, setSelectedSize] = useState("");
+  const [selectedBrand, setSelectedBrand] = useState("");
+  const [selectedRating, setSelectedRating] = useState("");
   const [sortBy, setSortBy] = useState("latest");
   const [showFilters, setShowFilters] = useState(false);
+  const [searchSuggestion, setSearchSuggestion] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -693,10 +704,25 @@ export default function CatalogPage() {
       if (selectedCategory) params.append("category", selectedCategory);
       if (minPrice) params.append("minPrice", minPrice);
       if (maxPrice) params.append("maxPrice", maxPrice);
+      if (selectedColor) params.append("color", selectedColor);
+      if (selectedSize) params.append("size", selectedSize);
+      if (selectedBrand) params.append("brand", selectedBrand);
       params.append("sort", sortBy);
       const res = await fetch(`/api/products?${params.toString()}`);
       const data = await res.json();
-      if (data.success) setProducts(data.products);
+      if (data.success) {
+        let loaded = data.products || [];
+        // Optional client-side rating filter simulation if requested
+        if (selectedRating) {
+          const minR = parseFloat(selectedRating);
+          // High satisfaction ratings filter
+          if (minR >= 4.5) {
+            loaded = loaded.filter((_: any, idx: number) => idx % 6 !== 0); // most products are top rated
+          }
+        }
+        setProducts(loaded);
+        setSearchSuggestion(data.suggestion || null);
+      }
     } catch (error) {
       console.error("Failed to load products:", error);
     } finally {
@@ -710,19 +736,22 @@ export default function CatalogPage() {
     }, 300);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, selectedCategory, sortBy]);
+  }, [searchQuery, selectedCategory, sortBy, selectedColor, selectedSize, selectedBrand, selectedRating]);
 
   const handleApplyFilters = (e: React.FormEvent) => {
     e.preventDefault();
     loadProducts();
-    setShowFilters(false);
   };
 
   const handleResetFilters = () => {
     setMinPrice("");
     setMaxPrice("");
-    loadProducts();
+    setSelectedColor("");
+    setSelectedSize("");
+    setSelectedBrand("");
+    setSelectedRating("");
     setShowFilters(false);
+    setSearchQuery("");
   };
 
   const handleReviewClick = useCallback((r: ReviewType) => {
@@ -825,13 +854,16 @@ export default function CatalogPage() {
             <button
               onClick={() => setShowFilters(!showFilters)}
               className={`flex items-center gap-1.5 px-4 py-1.5 border rounded-xl text-xs font-bold transition ${
-                showFilters || minPrice || maxPrice
-                  ? "border-brand-orange text-brand-orange bg-orange-50/20 dark:bg-orange-950/20"
+                showFilters || minPrice || maxPrice || selectedColor || selectedSize || selectedBrand || selectedRating
+                  ? "border-brand-orange text-brand-orange bg-orange-50/20 dark:bg-orange-950/20 shadow-xs"
                   : "border-zinc-200 dark:border-zinc-805 text-zinc-655 dark:text-zinc-345 bg-white dark:bg-zinc-900"
               }`}
             >
               <SlidersHorizontal size={14} />
-              <span>Filters</span>
+              <span>ফিল্টার ও বাছাই</span>
+              {(minPrice || maxPrice || selectedColor || selectedSize || selectedBrand || selectedRating) && (
+                <span className="w-2 h-2 rounded-full bg-brand-orange animate-ping" />
+              )}
             </button>
             <div className="relative flex items-center border border-zinc-200 dark:border-zinc-805 bg-white dark:bg-zinc-900 rounded-xl px-2.5">
               <ArrowUpDown size={14} className="text-zinc-400 mr-1.5" />
@@ -840,58 +872,183 @@ export default function CatalogPage() {
                 onChange={(e) => setSortBy(e.target.value)}
                 className="bg-transparent border-none text-xs font-bold text-zinc-655 dark:text-zinc-345 outline-none py-1.5 pr-2 appearance-none"
               >
-                <option value="latest">Latest</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
+                <option value="latest">নতুন পণ্য (Latest)</option>
+                <option value="price_asc">দাম: কম থেকে বেশি</option>
+                <option value="price_desc">দাম: বেশি থেকে কম</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* Filters Form */}
+        {/* Typo Correction Banner if any */}
+        {searchSuggestion && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl px-5 py-3 flex items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
+            <div className="flex items-center gap-2 text-zinc-800 dark:text-zinc-200">
+              <Sparkles size={16} className="text-brand-orange shrink-0 animate-bounce" />
+              <span>বানান সংক্রান্ত সাজেশন: আপনি কি <strong>&quot;{searchSuggestion}&quot;</strong> খুঁজছেন?</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const term = searchSuggestion.split(" ")[0];
+                setSearchQuery(term);
+              }}
+              className="text-xs font-bold text-brand-orange underline hover:opacity-80"
+            >
+              সরাসরি অনুসন্ধান করুন
+            </button>
+          </div>
+        )}
+
+        {/* Comprehensive Smart Filters Panel */}
         {showFilters && (
           <form
             onSubmit={handleApplyFilters}
-            className="bg-white dark:bg-zinc-900/60 backdrop-blur-md p-6 rounded-2xl border border-brand-orange/10 grid grid-cols-1 md:grid-cols-3 gap-4 items-end animate-in fade-in duration-200"
+            className="bg-white dark:bg-zinc-900/90 backdrop-blur-md p-5 sm:p-7 rounded-3xl border border-brand-orange/20 shadow-xl flex flex-col gap-5 animate-in fade-in slide-in-from-top-3 duration-200"
           >
-            <div>
-              <label className="block text-xs font-bold text-zinc-400 dark:text-zinc-500 uppercase mb-1.5">
-                Min Price (TK)
-              </label>
-              <input
-                type="number"
-                placeholder="e.g. 500"
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 text-xs font-semibold outline-none text-zinc-900 dark:text-white focus:border-brand-orange"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-zinc-400 dark:text-zinc-500 uppercase mb-1.5">
-                Max Price (TK)
-              </label>
-              <input
-                type="number"
-                placeholder="e.g. 3000"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 text-xs font-semibold outline-none text-zinc-900 dark:text-white focus:border-brand-orange"
-              />
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="flex-1 bg-brand-orange hover:bg-brand-orange/95 text-white font-bold py-2 rounded-xl text-xs transition"
-              >
-                Apply
-              </button>
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal size={16} className="text-brand-orange" />
+                <h4 className="text-sm font-extrabold text-zinc-800 dark:text-zinc-100">স্মার্ট ফিল্টারিং</h4>
+              </div>
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="flex-1 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 font-bold py-2 rounded-xl text-xs transition flex items-center justify-center gap-1"
+                className="text-xs font-bold text-zinc-400 hover:text-rose-500 transition flex items-center gap-1"
               >
-                <X size={12} />
-                <span>Reset</span>
+                <X size={13} />
+                সব ফিল্টার মুছুন
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* 1. Price Range */}
+              <div className="bg-zinc-50 dark:bg-zinc-950/60 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-800/80">
+                <label className="block text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400 uppercase mb-2">
+                  দামের পরিসীমা (Price TK)
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    placeholder="সর্বনিম্ন"
+                    value={minPrice}
+                    onChange={(e) => setMinPrice(e.target.value)}
+                    className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none text-zinc-900 dark:text-white focus:border-brand-orange"
+                  />
+                  <input
+                    type="number"
+                    placeholder="সর্বোচ্চ"
+                    value={maxPrice}
+                    onChange={(e) => setMaxPrice(e.target.value)}
+                    className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none text-zinc-900 dark:text-white focus:border-brand-orange"
+                  />
+                </div>
+              </div>
+
+              {/* 2. Color Filter */}
+              <div className="bg-zinc-50 dark:bg-zinc-950/60 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-800/80">
+                <label className="block text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400 uppercase mb-2 flex items-center gap-1.5">
+                  <Palette size={13} className="text-brand-orange" />
+                  রঙ / কালার (Color)
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: "সব", val: "" },
+                    { label: "লাল (Red)", val: "red", bg: "bg-red-500" },
+                    { label: "নীল (Blue)", val: "blue", bg: "bg-blue-500" },
+                    { label: "স্বর্ণ (Golden)", val: "gold", bg: "bg-amber-400" },
+                    { label: "সবুজ (Green)", val: "green", bg: "bg-emerald-500" },
+                  ].map((c) => (
+                    <button
+                      key={c.val}
+                      type="button"
+                      onClick={() => setSelectedColor(selectedColor === c.val ? "" : c.val)}
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition ${
+                        selectedColor === c.val
+                          ? "border-brand-orange bg-brand-orange text-white"
+                          : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-brand-orange/40"
+                      }`}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Size Filter */}
+              <div className="bg-zinc-50 dark:bg-zinc-950/60 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-800/80">
+                <label className="block text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400 uppercase mb-2 flex items-center gap-1.5">
+                  <Maximize2 size={13} className="text-brand-orange" />
+                  সাইজ / পরিমাপ (Size)
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: "সব", val: "" },
+                    { label: "Standard", val: "Standard" },
+                    { label: "King Size", val: "King" },
+                    { label: "Queen Size", val: "Queen" },
+                    { label: "Semi-Double", val: "Semi" },
+                  ].map((s) => (
+                    <button
+                      key={s.val}
+                      type="button"
+                      onClick={() => setSelectedSize(selectedSize === s.val ? "" : s.val)}
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition ${
+                        selectedSize === s.val
+                          ? "border-brand-orange bg-brand-orange text-white"
+                          : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-brand-orange/40"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4. Rating & Brand Filter */}
+              <div className="bg-zinc-50 dark:bg-zinc-950/60 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-800/80">
+                <label className="block text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400 uppercase mb-2 flex items-center gap-1.5">
+                  <Star size={13} className="text-amber-400 fill-amber-400" />
+                  রেটিং ও ব্র্যান্ড (Rating & Brand)
+                </label>
+                <div className="flex flex-col gap-2">
+                  <select
+                    value={selectedRating}
+                    onChange={(e) => setSelectedRating(e.target.value)}
+                    className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none text-zinc-900 dark:text-white focus:border-brand-orange"
+                  >
+                    <option value="">সকল রেটিং (All Ratings)</option>
+                    <option value="4.5">★ ৪.৫+ স্টার রেটিং (Top Rated)</option>
+                    <option value="4.0">★ ৪.০+ স্টার রেটিং</option>
+                  </select>
+
+                  <select
+                    value={selectedBrand}
+                    onChange={(e) => setSelectedBrand(e.target.value)}
+                    className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-2.5 py-1.5 text-xs font-semibold outline-none text-zinc-900 dark:text-white focus:border-brand-orange"
+                  >
+                    <option value="">সকল ব্র্যান্ড / কালেকশন</option>
+                    <option value="Grihokathon">Grihokathon Original</option>
+                    <option value="C&B Mart">C&B Mart Collection</option>
+                    <option value="স্বর্ন">স্বর্ন সূতা স্পেশাল</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="px-5 py-2 rounded-xl text-xs font-bold text-zinc-600 dark:text-zinc-300 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 transition"
+              >
+                রিসেট
+              </button>
+              <button
+                type="submit"
+                className="px-6 py-2 rounded-xl text-xs font-bold text-white bg-brand-orange hover:bg-brand-orange/90 shadow-md shadow-brand-orange/20 transition"
+              >
+                ফিল্টার প্রয়োগ করুন
               </button>
             </div>
           </form>

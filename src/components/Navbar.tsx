@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
@@ -12,13 +12,11 @@ import {
   Search, 
   Menu, 
   X, 
-  Phone, 
-  ShieldCheck, 
-  Clock, 
-  Sun, 
-  Moon, 
   MapPin, 
-  Heart 
+  Sparkles,
+  ArrowRight,
+  TrendingUp,
+  Tag
 } from "lucide-react";
 import CartDrawer from "./CartDrawer";
 import { ProductCard, ProductType } from "./ProductCard";
@@ -48,25 +46,46 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestions, setSuggestions] = useState<ProductType[]>([]);
+  const [suggestCategories, setSuggestCategories] = useState<Array<{ name: string; slug: string }>>([]);
+  const [popularKeywords, setPopularKeywords] = useState<Array<{ label: string; query: string; category?: string }>>([]);
+  const [suggestedCorrection, setSuggestedCorrection] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
+  // Fetch auto-complete suggestions & typo corrections
   useEffect(() => {
     if (!searchQuery.trim()) {
-      setSuggestions([]);
-      setShowSuggestions(false);
-      return;
-    }
-    const timer = setTimeout(() => {
-      fetch(`/api/products?q=${encodeURIComponent(searchQuery)}`)
-        .then(res => res.json())
-        .then(data => {
-          if (data.success && data.products) {
-            setSuggestions(data.products.slice(0, 24)); // Show up to 24 products in the instant search grid
-            setShowSuggestions(true);
+      // Load popular recommendations when search bar is focused but empty
+      fetch("/api/search/suggest")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success) {
+            setPopularKeywords(data.popularKeywords || []);
+            setSuggestCategories(data.categories || []);
           }
         })
         .catch(console.error);
-    }, 300);
+      setSuggestions([]);
+      setSuggestedCorrection(null);
+      return;
+    }
+
+    setLoadingSuggestions(true);
+    const timer = setTimeout(() => {
+      fetch(`/api/search/suggest?q=${encodeURIComponent(searchQuery)}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success) {
+            setSuggestions(data.products || []);
+            setSuggestCategories(data.categories || []);
+            setSuggestedCorrection(data.suggestedCorrection || null);
+            setShowSuggestions(true);
+          }
+        })
+        .catch(console.error)
+        .finally(() => setLoadingSuggestions(false));
+    }, 220);
+
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
@@ -77,13 +96,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => document.removeEventListener("click", handleClickOutside);
   }, []);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleSearchSubmit = (e: React.FormEvent, overrideQuery?: string) => {
     e.preventDefault();
+    const finalQ = overrideQuery !== undefined ? overrideQuery : searchQuery;
     setShowSuggestions(false);
     if (onSearchChange) {
-      onSearchChange(searchQuery);
+      onSearchChange(finalQ);
     } else {
-      window.location.href = `/?q=${encodeURIComponent(searchQuery)}`;
+      window.location.href = `/?q=${encodeURIComponent(finalQ)}`;
     }
   };
 
@@ -110,11 +130,20 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
+  const applyCorrection = (term: string) => {
+    setSearchQuery(term);
+    if (onSearchChange) onSearchChange(term);
+    setShowSuggestions(false);
+  };
+
   return (
     <>
       {/* Overlay Backdrop for Search */}
-      {showSuggestions && suggestions.length > 0 && (
-        <div className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm transition-opacity" onClick={() => setShowSuggestions(false)} />
+      {showSuggestions && (
+        <div 
+          className="fixed inset-0 bg-black/60 z-40 backdrop-blur-sm transition-opacity" 
+          onClick={() => setShowSuggestions(false)} 
+        />
       )}
 
       <header className={`sticky top-0 w-full bg-white dark:bg-zinc-950 transition shadow-xs border-b border-zinc-100 dark:border-zinc-900 ${showSuggestions ? "z-50" : "z-40"}`}>
@@ -139,57 +168,170 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </Link>
 
-          {/* Centered Search Bar */}
+          {/* Centered Smart Search Bar */}
           <form 
-            onSubmit={handleSearchSubmit} 
+            onSubmit={(e) => handleSearchSubmit(e)} 
             className="hidden md:flex flex-1 max-w-2xl relative mx-4"
-            onClick={(e) => e.stopPropagation()} // Prevent document click from closing immediately when clicking inside
+            onClick={(e) => e.stopPropagation()}
           >
-            <input
-              type="text"
-              placeholder="Search products..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                if (onSearchChange) onSearchChange(e.target.value);
-              }}
-              onFocus={() => {
-                if (suggestions.length > 0) setShowSuggestions(true);
-              }}
-              className="w-full pl-5 pr-12 py-2.5 border border-zinc-205 dark:border-zinc-805 rounded-full bg-zinc-50 dark:bg-zinc-900/60 focus:bg-white focus:ring-2 focus:ring-brand-orange/15 focus:border-brand-orange outline-none text-sm text-zinc-900 dark:text-white transition shadow-inner"
-            />
-            <button 
-              type="submit"
-              className="absolute right-0 inset-y-0 pr-4 flex items-center text-zinc-405 hover:text-brand-orange transition"
-            >
-              <Search size={18} />
-            </button>
+            <div className="relative w-full">
+              <input
+                type="text"
+                placeholder="স্মার্ট সার্চ: নাম, ক্যাটাগরি, সাইজ, কালার..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  if (onSearchChange) onSearchChange(e.target.value);
+                }}
+                onFocus={() => setShowSuggestions(true)}
+                className="w-full pl-5 pr-12 py-2.5 border border-zinc-205 dark:border-zinc-805 rounded-full bg-zinc-50 dark:bg-zinc-900/60 focus:bg-white focus:ring-2 focus:ring-brand-orange/15 focus:border-brand-orange outline-none text-sm text-zinc-900 dark:text-white transition shadow-inner"
+              />
+              <button 
+                type="submit"
+                className="absolute right-0 inset-y-0 pr-4 flex items-center text-zinc-405 hover:text-brand-orange transition cursor-pointer"
+                title="Search"
+              >
+                <Search size={18} />
+              </button>
+            </div>
 
-            {/* Suggestions Mega Dropdown */}
-            {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute top-full left-1/2 -translate-x-1/2 mt-4 w-[90vw] max-w-5xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] overflow-hidden z-50 animate-in fade-in slide-in-from-top-4 duration-300">
-                <div className="p-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-white dark:bg-zinc-900">
-                  <h3 className="font-extrabold text-zinc-800 dark:text-zinc-200 text-sm">
-                    Search Results <span className="text-brand-orange">({suggestions.length})</span>
-                  </h3>
-                  <button type="button" onClick={() => setShowSuggestions(false)} className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-full text-zinc-500 transition">
-                    <X size={18} />
+            {/* Smart Suggestions & Auto-complete Mega Dropdown */}
+            {showSuggestions && (
+              <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-[92vw] max-w-4xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.35)] overflow-hidden z-50 animate-in fade-in slide-in-from-top-3 duration-200">
+                
+                {/* Typo Correction Banner if any */}
+                {suggestedCorrection && (
+                  <div className="bg-amber-500/10 border-b border-amber-500/20 px-5 py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 text-zinc-800 dark:text-zinc-200">
+                      <Sparkles size={15} className="text-brand-orange shrink-0 animate-pulse" />
+                      <span>আপনি কি খুঁজছেন:</span>
+                      <button
+                        type="button"
+                        onClick={() => applyCorrection(suggestedCorrection.split(" ")[0])}
+                        className="font-bold text-brand-orange underline hover:opacity-80 transition"
+                      >
+                        {suggestedCorrection}
+                      </button>
+                    </div>
+                    <span className="text-[10px] text-zinc-400">বানান সংশোধন সাজেশন</span>
+                  </div>
+                )}
+
+                {/* Header bar */}
+                <div className="px-5 py-3 border-b border-zinc-100 dark:border-zinc-850 flex items-center justify-between bg-zinc-50/80 dark:bg-zinc-900/80">
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-xs uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                      {searchQuery ? "স্মার্ট সাজেশন" : "জনপ্রিয় অনুসন্ধান"}
+                    </span>
+                    {searchQuery && (
+                      <span className="text-[11px] font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded-full">
+                        {suggestions.length} টি পণ্য
+                      </span>
+                    )}
+                  </div>
+                  <button 
+                    type="button" 
+                    onClick={() => setShowSuggestions(false)} 
+                    className="p-1 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition"
+                  >
+                    <X size={16} />
                   </button>
                 </div>
-                <div className="p-4 sm:p-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-5">
-                    {suggestions.map(p => (
-                      <div key={p.id} onClick={() => setShowSuggestions(false)}>
-                        <ProductCard product={p} />
+
+                <div className="p-5 max-h-[72vh] overflow-y-auto custom-scrollbar flex flex-col gap-5">
+                  {/* Category Pills & Quick Filters */}
+                  {suggestCategories.length > 0 && (
+                    <div>
+                      <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block mb-2">
+                        ক্যাটাগরি
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {suggestCategories.map((c) => (
+                          <button
+                            key={c.slug}
+                            type="button"
+                            onClick={() => {
+                              setShowSuggestions(false);
+                              if (onCategoryChange) {
+                                onCategoryChange(c.slug);
+                              } else {
+                                window.location.href = `/?category=${c.slug}`;
+                              }
+                            }}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-100 hover:bg-brand-orange/10 hover:text-brand-orange dark:bg-zinc-900 dark:hover:bg-zinc-800 text-xs font-bold rounded-xl text-zinc-700 dark:text-zinc-300 transition"
+                          >
+                            <Tag size={12} className="text-brand-orange" />
+                            <span>{c.name}</span>
+                          </button>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  )}
+
+                  {/* Empty state or popular tags if no query */}
+                  {!searchQuery.trim() && popularKeywords.length > 0 && (
+                    <div>
+                      <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5 mb-2.5">
+                        <TrendingUp size={13} className="text-brand-orange" />
+                        সবচেয়ে বেশি সার্চ করা পণ্য
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {popularKeywords.map((kw, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery(kw.query);
+                              if (onSearchChange) onSearchChange(kw.query);
+                              setShowSuggestions(false);
+                            }}
+                            className="px-3.5 py-1.5 bg-zinc-100 hover:bg-brand-orange hover:text-white dark:bg-zinc-900 dark:hover:bg-brand-orange text-xs font-semibold rounded-full text-zinc-700 dark:text-zinc-300 transition"
+                          >
+                            {kw.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Auto-complete Product Grid */}
+                  {suggestions.length > 0 ? (
+                    <div>
+                      <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider block mb-3">
+                        মিল থাকা পণ্যসমূহ
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                        {suggestions.slice(0, 8).map((p) => (
+                          <div key={p.id} onClick={() => setShowSuggestions(false)}>
+                            <ProductCard product={p} />
+                          </div>
+                        ))}
+                      </div>
+                      {suggestions.length > 8 && (
+                        <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-850 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={(e) => handleSearchSubmit(e)}
+                            className="flex items-center gap-1.5 text-xs font-bold text-brand-orange hover:underline py-1 px-4"
+                          >
+                            <span>সব {suggestions.length}টি ফলাফল দেখুন</span>
+                            <ArrowRight size={14} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : searchQuery.trim() && !loadingSuggestions ? (
+                    <div className="py-8 text-center">
+                      <p className="text-sm font-bold text-zinc-700 dark:text-zinc-300">কোনো সরাসরি মিল পাওয়া যায়নি</p>
+                      <p className="text-xs text-zinc-400 mt-1">ভিন্ন শব্দ বা ফিল্টার ব্যবহার করে চেষ্টা করুন</p>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             )}
           </form>
 
-          {/* Ghorer Bazar Right Actions (Stacked Layout) */}
+          {/* Right Actions */}
           <div className="flex items-center gap-4 sm:gap-6">
             
             {/* Track Order */}
@@ -235,8 +377,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-
-
             {/* Shopping Cart Button */}
             <button
               onClick={() => setCartOpen(true)}
@@ -266,24 +406,22 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Mobile Search Bar Row (Always visible on mobile) */}
+        {/* Mobile Search Bar Row */}
         <div className="md:hidden px-4 pb-3">
           <form 
-            onSubmit={handleSearchSubmit} 
+            onSubmit={(e) => handleSearchSubmit(e)} 
             className="relative w-full"
             onClick={(e) => e.stopPropagation()}
           >
             <input
               type="text"
-              placeholder="Search products..."
+              placeholder="স্মার্ট সার্চ: নাম, ক্যাটাগরি, সাইজ..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 if (onSearchChange) onSearchChange(e.target.value);
               }}
-              onFocus={() => {
-                if (suggestions.length > 0) setShowSuggestions(true);
-              }}
+              onFocus={() => setShowSuggestions(true)}
               className="w-full pl-4 pr-10 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 outline-none text-sm text-zinc-900 dark:text-white focus:bg-white focus:ring-2 focus:ring-brand-orange/15 focus:border-brand-orange transition"
             />
             <button 
@@ -294,20 +432,47 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {/* Mobile Suggestions Dropdown */}
-            {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl overflow-hidden z-50">
-                {suggestions.map(p => (
+            {showSuggestions && (
+              <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden z-50 p-2.5 max-h-[60vh] overflow-y-auto">
+                {suggestedCorrection && (
+                  <div className="p-2 mb-2 bg-amber-500/10 rounded-xl text-xs flex items-center justify-between text-zinc-800 dark:text-zinc-200">
+                    <span className="flex items-center gap-1.5">
+                      <Sparkles size={13} className="text-brand-orange shrink-0" />
+                      আপনি কি খুঁজছেন:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => applyCorrection(suggestedCorrection.split(" ")[0])}
+                      className="font-bold text-brand-orange underline"
+                    >
+                      {suggestedCorrection}
+                    </button>
+                  </div>
+                )}
+                
+                {suggestions.map((p) => (
                   <Link 
                     key={p.id} 
                     href={`/product/${p.slug}`}
                     onClick={() => { setShowSuggestions(false); setMobileMenuOpen(false); }}
-                    className="flex items-center gap-3 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition border-b border-zinc-100 dark:border-zinc-800 last:border-0"
+                    className="flex items-center gap-3 p-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-xl transition border-b border-zinc-100 dark:border-zinc-800/60 last:border-0"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.images?.[0]?.imageUrl || "/placeholder.jpg"} className="w-10 h-10 object-cover rounded-md shrink-0" alt="" />
-                    <div className="flex flex-col min-w-0">
+                    <img 
+                      src={p.images?.[0]?.imageUrl || "/placeholder.jpg"} 
+                      className="w-10 h-10 object-cover rounded-lg shrink-0 border border-zinc-100 dark:border-zinc-800" 
+                      alt="" 
+                    />
+                    <div className="flex flex-col min-w-0 flex-1">
                       <span className="text-xs font-bold text-zinc-900 dark:text-white line-clamp-1">{p.name}</span>
-                      <span className="text-[10px] font-black text-brand-orange mt-0.5">{p.price} TK</span>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[11px] font-black text-brand-orange">{p.price} TK</span>
+                        {p.category && (
+                          <span className="text-[9px] text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">
+                            {p.category.name}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </Link>
                 ))}

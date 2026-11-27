@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getSmartSearchExpansions } from "@/lib/search-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +11,11 @@ export async function GET(request: Request) {
     const categorySlug = searchParams.get("category") || "";
     const minPrice = parseFloat(searchParams.get("minPrice") || "0");
     const maxPrice = parseFloat(searchParams.get("maxPrice") || "9999999");
-    const sort = searchParams.get("sort") || "latest"; // latest, price_asc, price_desc
+    const sort = searchParams.get("sort") || "latest"; // latest, price_asc, price_desc, rating
     const isBanner = searchParams.get("isBanner") === "true";
+    const color = searchParams.get("color") || "";
+    const size = searchParams.get("size") || "";
+    const brand = searchParams.get("brand") || "";
 
     // Build Prisma query filters
     const whereClause: any = {
@@ -26,43 +30,104 @@ export async function GET(request: Request) {
       whereClause.isBanner = true;
     }
 
-    // Filter by keyword query
-    if (query) {
-      const qLower = query.toLowerCase();
-      const searchTerms = [query];
-      
-      // Synonym mappings (English to Bangla, Banglish, etc.)
-      const synonyms: Record<string, string[]> = {
-        "curtain": ["পর্দা", "porda", "parda"],
-        "porda": ["পর্দা", "curtain"],
-        "parda": ["পর্দা", "curtain"],
-        "bedsheet": ["বেডশিট", "bed sheet", "chador", "চাদর", "bed cover"],
-        "bed sheet": ["বেডশিট", "bedsheet"],
-        "bed": ["বেড", "বেডশিট", "bedsheet"],
-        "mosari": ["মশারি", "mosquito", "net"],
-        "moshari": ["মশারি", "mosquito net"],
-        "mosquito": ["মশারি", "mosari"],
-        "dolna": ["দোলনা", "hammock", "swing"],
-        "hammock": ["দোলনা", "dolna"],
-        "swing": ["দোলনা", "dolna"],
-        "furniture": ["ফার্নিচার", "আসবাবপত্র"],
-        "পর্দা": ["curtain", "porda"],
-        "বেডশিট": ["bedsheet", "bed sheet"],
-        "মশারি": ["mosari", "mosquito", "moshari"],
-        "দোলনা": ["hammock", "swing", "dolna"],
-      };
+    let smartExpansions: {
+      expandedTerms: string[];
+      suggestedCorrection?: string;
+      matchedCategorySlug?: string;
+    } = { expandedTerms: [] };
 
-      for (const [key, related] of Object.entries(synonyms)) {
-        if (qLower.includes(key)) {
-          searchTerms.push(...related);
-        }
+    // Filter by keyword query with smart phonetics & typo expansion
+    if (query) {
+      smartExpansions = getSmartSearchExpansions(query);
+      const searchTerms = smartExpansions.expandedTerms;
+
+      const orConditions: any[] = [];
+      for (const term of searchTerms) {
+        orConditions.push({ name: { contains: term, mode: "insensitive" } });
+        orConditions.push({ description: { contains: term, mode: "insensitive" } });
+        orConditions.push({ sku: { contains: term, mode: "insensitive" } });
+        orConditions.push({ additionalInfo: { contains: term, mode: "insensitive" } });
+        orConditions.push({ category: { name: { contains: term, mode: "insensitive" } } });
+        orConditions.push({
+          variants: {
+            some: {
+              variantName: { contains: term, mode: "insensitive" },
+            },
+          },
+        });
       }
 
-      whereClause.OR = searchTerms.flatMap((term) => [
+      whereClause.OR = orConditions;
+    }
+
+    // Color filter
+    if (color) {
+      const colorSynonyms: Record<string, string[]> = {
+        red: ["লাল", "red", "lal", "গোলাপ"],
+        blue: ["নীল", "blue", "nil"],
+        green: ["সবুজ", "green", "sobuj"],
+        gold: ["স্বর্ন", "স্বর্ণ", "gold", "golden", "sorno"],
+        white: ["সাদা", "white", "sada"],
+        black: ["কালো", "black", "kalo"],
+        pink: ["গোলাপি", "pink", "rose"],
+      };
+
+      const colorTerms = colorSynonyms[color.toLowerCase()] || [color];
+      const colorOr = colorTerms.flatMap((term) => [
         { name: { contains: term, mode: "insensitive" } },
         { description: { contains: term, mode: "insensitive" } },
-        { sku: { contains: term, mode: "insensitive" } },
+        { additionalInfo: { contains: term, mode: "insensitive" } },
+        {
+          variants: {
+            some: {
+              variantName: { contains: term, mode: "insensitive" },
+            },
+          },
+        },
       ]);
+
+      if (whereClause.AND) {
+        whereClause.AND.push({ OR: colorOr });
+      } else {
+        whereClause.AND = [{ OR: colorOr }];
+      }
+    }
+
+    // Size filter
+    if (size) {
+      const sizeOr = [
+        { name: { contains: size, mode: "insensitive" } },
+        { description: { contains: size, mode: "insensitive" } },
+        { additionalInfo: { contains: size, mode: "insensitive" } },
+        {
+          variants: {
+            some: {
+              variantName: { contains: size, mode: "insensitive" },
+            },
+          },
+        },
+      ];
+
+      if (whereClause.AND) {
+        whereClause.AND.push({ OR: sizeOr });
+      } else {
+        whereClause.AND = [{ OR: sizeOr }];
+      }
+    }
+
+    // Brand filter (Grihokathon / C&B Mart / Standard)
+    if (brand) {
+      const brandOr = [
+        { name: { contains: brand, mode: "insensitive" } },
+        { description: { contains: brand, mode: "insensitive" } },
+        { additionalInfo: { contains: brand, mode: "insensitive" } },
+      ];
+
+      if (whereClause.AND) {
+        whereClause.AND.push({ OR: brandOr });
+      } else {
+        whereClause.AND = [{ OR: brandOr }];
+      }
     }
 
     // Filter by category slug or special "offers" tag
@@ -99,7 +164,12 @@ export async function GET(request: Request) {
       orderBy: orderByClause,
     });
 
-    return NextResponse.json({ success: true, products });
+    return NextResponse.json({
+      success: true,
+      products,
+      suggestion: smartExpansions.suggestedCorrection || null,
+      matchedCategory: smartExpansions.matchedCategorySlug || null,
+    });
   } catch (error) {
     console.error("Error fetching products:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
