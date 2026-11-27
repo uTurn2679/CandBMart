@@ -26,15 +26,24 @@ import {
   AlertTriangle,
   Boxes,
   TrendingUp,
-  Users
+  Users,
+  Star,
+  MessageSquare
 } from "lucide-react";
 
 export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
-  // Tab navigation: "ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE"
-  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE">("ANALYTICS");
+  // Tab navigation: "ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS"
+  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS">("ANALYTICS");
+
+  // Reviews Tab state
+  const [allReviews, setAllReviews] = useState<any[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewSearch, setReviewSearch] = useState("");
+  const [reviewRatingFilter, setReviewRatingFilter] = useState("");
+  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
 
   // General Category reference list
   const [categories, setCategories] = useState<any[]>([]);
@@ -197,6 +206,7 @@ export default function AdminDashboard() {
       loadSettings();
       loadAdminProducts();
       loadCategories();
+      loadAllReviews();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
@@ -266,6 +276,42 @@ export default function AdminDashboard() {
       console.error("Failed to load coupons");
     } finally {
       setCouponLoading(false);
+    }
+  };
+
+  const loadAllReviews = async () => {
+    setReviewsLoading(true);
+    try {
+      const res = await fetch("/api/reviews");
+      const data = await res.json();
+      if (data.success) {
+        setAllReviews(data.reviews || []);
+      }
+    } catch (e) {
+      console.error("Failed to load reviews", e);
+    } finally {
+      setReviewsLoading(false);
+    }
+  };
+
+  const handleDeleteAdminReview = async (id: string) => {
+    if (!window.confirm("আপনি কি নিশ্চিতভাবে এই কাস্টমার রিভিউটি স্থায়ীভাবে মুছে ফেলতে চান?")) {
+      return;
+    }
+    try {
+      setDeletingReviewId(id);
+      const res = await fetch(`/api/reviews?id=${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (data.success) {
+        setAllReviews((prev) => prev.filter((r) => r.id !== id));
+      } else {
+        alert(data.error || "রিভিউ মুছতে সমস্যা হয়েছে।");
+      }
+    } catch (e) {
+      console.error("Failed to delete review:", e);
+      alert("রিভিউ মুছতে সমস্যা হয়েছে।");
+    } finally {
+      setDeletingReviewId(null);
     }
   };
 
@@ -907,6 +953,26 @@ export default function AdminDashboard() {
           >
             <Percent size={16} />
             <span>কুপন ও ছাড় (Coupons)</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveTab("REVIEWS");
+              loadAllReviews();
+            }}
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+              activeTab === "REVIEWS"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+            }`}
+          >
+            <Star size={16} />
+            <span>রিভিউ ও রেটিং (Reviews)</span>
+            {allReviews.length > 0 && (
+              <span className="bg-amber-500 text-white text-[9px] px-1.5 py-0.2 rounded-full font-black">
+                {allReviews.length}
+              </span>
+            )}
           </button>
 
           <button
@@ -2582,6 +2648,181 @@ export default function AdminDashboard() {
                 </button>
               </form>
             )}
+          </div>
+        )}
+
+        {/* ================================== TAB 6: REVIEWS MANAGEMENT ================================== */}
+        {activeTab === "REVIEWS" && (
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-6 shadow-xs space-y-6">
+            
+            {/* Header & Filter Controls */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
+              <div>
+                <h2 className="text-base font-black text-zinc-900 dark:text-white flex items-center gap-2">
+                  <Star size={20} className="text-brand-orange fill-brand-orange" />
+                  <span>ক্রেতাদের রিভিউ ও রেটিং কন্ট্রোল (Reviews Management)</span>
+                </h2>
+                <p className="text-xs text-zinc-400 mt-0.5 font-medium">
+                  ওয়েবসাইটের সমস্ত প্রোডাক্টের রিভিউ মনিটর করুন এবং অপ্রয়োজনীয় বা স্প্যাম রিভিউ এক ক্লিকে মুছে ফেলুন।
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={loadAllReviews}
+                  disabled={reviewsLoading}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw size={13} className={reviewsLoading ? "animate-spin text-brand-orange" : ""} />
+                  <span>রিফ্রেশ</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Filter Bar */}
+            <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  placeholder="ক্রেতার নাম, ফোন নম্বর, মন্তব্য বা প্রোডাক্ট দিয়ে খুঁজুন..."
+                  value={reviewSearch}
+                  onChange={(e) => setReviewSearch(e.target.value)}
+                  className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-2 text-xs font-semibold outline-none focus:border-brand-orange transition text-zinc-900 dark:text-white"
+                />
+              </div>
+
+              <select
+                value={reviewRatingFilter}
+                onChange={(e) => setReviewRatingFilter(e.target.value)}
+                className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-bold rounded-xl px-3 py-2 outline-none text-zinc-700 dark:text-zinc-200"
+              >
+                <option value="">সকল স্টার রেটিং ({allReviews.length})</option>
+                <option value="5">⭐⭐⭐⭐⭐ (৫ স্টার)</option>
+                <option value="4">⭐⭐⭐⭐ (৪ স্টার)</option>
+                <option value="3">⭐⭐⭐ (৩ স্টার)</option>
+                <option value="2">⭐⭐ (২ স্টার)</option>
+                <option value="1">⭐ (১ স্টার)</option>
+              </select>
+            </div>
+
+            {/* Review Cards Grid */}
+            {reviewsLoading ? (
+              <div className="py-20 text-center text-xs text-zinc-400 font-bold animate-pulse">
+                রিভিউ তালিকা লোড হচ্ছে...
+              </div>
+            ) : allReviews.length === 0 ? (
+              <div className="py-20 text-center text-xs text-zinc-400 font-medium border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">
+                কোনো প্রোডাক্ট রিভিউ পাওয়া যায়নি।
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {allReviews
+                  .filter((r) => {
+                    if (reviewRatingFilter && String(r.rating) !== reviewRatingFilter) return false;
+                    if (!reviewSearch.trim()) return true;
+                    const q = reviewSearch.toLowerCase();
+                    return (
+                      r.customerName?.toLowerCase().includes(q) ||
+                      r.customerPhone?.toLowerCase().includes(q) ||
+                      r.comment?.toLowerCase().includes(q) ||
+                      r.product?.name?.toLowerCase().includes(q)
+                    );
+                  })
+                  .map((r) => (
+                    <div
+                      key={r.id}
+                      className="p-5 rounded-2xl bg-zinc-50/70 dark:bg-zinc-950/50 border border-zinc-200 dark:border-zinc-800 space-y-3 flex flex-col justify-between hover:border-zinc-300 transition"
+                    >
+                      <div className="space-y-3">
+                        {/* Product Info Bar */}
+                        {r.product && (
+                          <div className="flex items-center justify-between pb-2.5 border-b border-zinc-200/60 dark:border-zinc-800 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={r.product.images?.[0]?.imageUrl || "https://placehold.co/100x100?text=No+Image"}
+                                alt=""
+                                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-zinc-200 dark:border-zinc-800"
+                              />
+                              <span className="font-extrabold text-zinc-900 dark:text-white truncate">
+                                {r.product.name}
+                              </span>
+                            </div>
+                            <span className="text-[10px] font-bold text-brand-orange shrink-0">
+                              ৳{r.product.price}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Customer & Rating Header */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-black text-sm text-zinc-900 dark:text-white">
+                                {r.customerName}
+                              </span>
+                              {r.verifiedPurchase && (
+                                <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700">
+                                  ভেরিফাইড ক্রেতা
+                                </span>
+                              )}
+                            </div>
+                            {r.customerPhone && (
+                              <p className="text-[10px] text-zinc-400 font-semibold">{r.customerPhone}</p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                size={13}
+                                className={s <= r.rating ? "text-amber-400 fill-amber-400" : "text-zinc-300 dark:text-zinc-700"}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Comment Text */}
+                        <p className="text-xs text-zinc-700 dark:text-zinc-300 whitespace-pre-line leading-relaxed">
+                          {r.comment}
+                        </p>
+
+                        {/* Photos if any */}
+                        {r.images && r.images.length > 0 && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {r.images.map((img: string, idx: number) => (
+                              <div
+                                key={idx}
+                                className="w-14 h-14 rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-700 cursor-pointer shadow-xs hover:scale-105 transition"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={img} alt="Customer upload" className="w-full h-full object-cover" />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Footer: Date & Delete Button */}
+                      <div className="pt-3 border-t border-zinc-200/60 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-400">
+                        <span>{new Date(r.createdAt).toLocaleDateString("bn-BD")}</span>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAdminReview(r.id)}
+                          disabled={deletingReviewId === r.id}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 px-3 py-1.5 rounded-xl border border-rose-200 transition cursor-pointer shadow-xs disabled:opacity-50"
+                        >
+                          <Trash2 size={12} className={deletingReviewId === r.id ? "animate-spin" : ""} />
+                          <span>{deletingReviewId === r.id ? "মুছছে..." : "রিভিউ মুছে ফেলুন"}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+
           </div>
         )}
 

@@ -11,8 +11,10 @@ import {
   MessageSquare, 
   Image as ImageIcon,
   ShieldCheck,
-  UserCheck
+  UserCheck,
+  Trash2
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 
 export interface ReviewItem {
   id: string;
@@ -30,8 +32,10 @@ interface ReviewSectionProps {
 }
 
 export const ReviewSection: React.FC<ReviewSectionProps> = ({ productId, productName }) => {
+  const { user } = useAuth();
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [metrics, setMetrics] = useState({
     totalReviews: 0,
     avgRating: 5.0,
@@ -55,6 +59,41 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ productId, product
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Compress image client-side before upload to prevent size limit or filesystem errors
+  const compressImage = (file: File): Promise<string> => {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const MAX_DIM = 1200;
+          let { width, height } = img;
+          if (width > height) {
+            if (width > MAX_DIM) {
+              height = Math.round((height * MAX_DIM) / width);
+              width = MAX_DIM;
+            }
+          } else {
+            if (height > MAX_DIM) {
+              width = Math.round((width * MAX_DIM) / height);
+              height = MAX_DIM;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx?.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/webp", 0.82));
+        };
+        img.onerror = () => resolve(e.target?.result as string);
+        img.src = e.target?.result as string;
+      };
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(file);
+    });
+  };
 
   const fetchReviews = async () => {
     try {
@@ -98,6 +137,35 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ productId, product
     setPreviewUrls(updatedUrls);
   };
 
+  // Admin delete review handler
+  const handleDeleteReview = async (reviewId: string) => {
+    if (!window.confirm("আপনি কি নিশ্চিতভাবে এই রিভিউটি মুছে ফেলতে চান? এটি স্থায়ীভাবে ডিলিট হয়ে যাবে।")) {
+      return;
+    }
+
+    try {
+      setDeletingId(reviewId);
+      const res = await fetch(`/api/reviews?id=${reviewId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (data.success) {
+        setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+        setMetrics((prev) => ({
+          ...prev,
+          totalReviews: Math.max(0, prev.totalReviews - 1),
+        }));
+      } else {
+        alert(data.error || "রিভিউ মুছতে সমস্যা হয়েছে।");
+      }
+    } catch (err) {
+      console.error("Error deleting review:", err);
+      alert("সার্ভারে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
@@ -111,19 +179,30 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ productId, product
     let uploadedImageUrls: string[] = [];
 
     try {
-      // 1. Upload photos if attached
+      // 1. Process & Upload photos if attached
       if (selectedFiles.length > 0) {
         setUploading(true);
-        const formData = new FormData();
-        selectedFiles.forEach((f) => formData.append("images", f));
+        // Compress client-side to optimized WebP
+        const base64List = await Promise.all(selectedFiles.map((f) => compressImage(f)));
+        const validImages = base64List.filter((b) => Boolean(b) && b.length > 50);
 
-        const uploadRes = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
-        const uploadData = await uploadRes.json();
-        if (uploadData.success && uploadData.urls) {
-          uploadedImageUrls = uploadData.urls;
+        if (validImages.length > 0) {
+          try {
+            const uploadRes = await fetch("/api/upload", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ images: validImages }),
+            });
+            const uploadData = await uploadRes.json();
+            if (uploadData.success && Array.isArray(uploadData.urls) && uploadData.urls.length > 0) {
+              uploadedImageUrls = uploadData.urls;
+            } else {
+              uploadedImageUrls = validImages;
+            }
+          } catch {
+            // Direct base64 fallback so it never fails even if upload API fails
+            uploadedImageUrls = validImages;
+          }
         }
         setUploading(false);
       }
@@ -523,12 +602,27 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({ productId, product
                 )}
               </div>
 
-              {/* Date */}
+              {/* Date & Admin Actions */}
               <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/60 flex items-center justify-between text-[11px] text-zinc-400">
-                <span>{new Date(r.createdAt).toLocaleDateString("bn-BD")}</span>
-                <span className="flex items-center gap-1 text-zinc-400">
-                  <ThumbsUp size={12} /> সহায়ক
-                </span>
+                <div className="flex items-center gap-2">
+                  <span>{new Date(r.createdAt).toLocaleDateString("bn-BD")}</span>
+                  <span className="flex items-center gap-1 text-zinc-400">
+                    • <ThumbsUp size={11} /> সহায়ক
+                  </span>
+                </div>
+
+                {user?.role === "ADMIN" && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteReview(r.id)}
+                    disabled={deletingId === r.id}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 dark:bg-rose-950/40 px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 transition cursor-pointer shadow-xs disabled:opacity-50"
+                    title="অ্যাডমিন: এই রিভিউটি মুছে ফেলুন"
+                  >
+                    <Trash2 size={11} className={deletingId === r.id ? "animate-spin" : ""} />
+                    <span>{deletingId === r.id ? "মুছছে..." : "মুছে ফেলুন"}</span>
+                  </button>
+                )}
               </div>
             </div>
           ))}
