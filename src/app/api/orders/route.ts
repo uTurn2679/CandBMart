@@ -12,6 +12,7 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "";
+    const daysParam = searchParams.get("days");
 
     const query: any = {};
 
@@ -25,29 +26,44 @@ export async function GET(request: Request) {
       query.orderStatus = status;
     }
 
-    const orders = await prisma.order.findMany({
-      where: query,
-      include: {
-        items: {
-          include: {
-            product: {
-              select: { 
-                sku: true,
-                images: {
-                  take: 1,
-                  orderBy: { displayOrder: "asc" }
-                }
+    // By default for ADMIN, only show last 4 days unless specific timeframe or 'all' is requested
+    const effectiveDays = daysParam !== null ? daysParam : (user.role === "ADMIN" ? "4" : "all");
+    if (effectiveDays && effectiveDays !== "all") {
+      const numDays = parseInt(effectiveDays, 10);
+      if (!isNaN(numDays) && numDays > 0) {
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - numDays);
+        cutoffDate.setHours(0, 0, 0, 0);
+        query.createdAt = { gte: cutoffDate };
+      }
+    }
+
+    const [orders, totalInDb] = await Promise.all([
+      prisma.order.findMany({
+        where: query,
+        include: {
+          items: {
+            include: {
+              product: {
+                select: { 
+                  sku: true,
+                  images: {
+                    take: 1,
+                    orderBy: { displayOrder: "asc" }
+                  }
+                },
               },
             },
           },
+          payment: true,
+          trackingHistory: true,
         },
-        payment: true,
-        trackingHistory: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.order.count(),
+    ]);
 
-    return NextResponse.json({ success: true, orders });
+    return NextResponse.json({ success: true, orders, totalInDb });
   } catch (error) {
     console.error("Error in orders index route:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

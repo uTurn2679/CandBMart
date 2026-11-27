@@ -45,6 +45,8 @@ export default function AdminDashboard() {
   const [orderLoading, setOrderLoading] = useState(false);
   const [statusUpdateLoading, setStatusUpdateLoading] = useState(false);
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
+  const [orderDaysFilter, setOrderDaysFilter] = useState("4"); // Default to last 4 days as requested
+  const [totalOrdersInDb, setTotalOrdersInDb] = useState(0);
   const [statusNotes, setStatusNotes] = useState("");
   const [sendingToSteadfast, setSendingToSteadfast] = useState(false);
   const [courierSearchPhone, setCourierSearchPhone] = useState("");
@@ -214,11 +216,17 @@ export default function AdminDashboard() {
   const loadOrders = async () => {
     setOrderLoading(true);
     try {
-      const url = orderStatusFilter ? `/api/orders?status=${orderStatusFilter}` : "/api/orders";
+      const params = new URLSearchParams();
+      if (orderStatusFilter) params.append("status", orderStatusFilter);
+      if (orderDaysFilter) params.append("days", orderDaysFilter);
+      const url = `/api/orders?${params.toString()}`;
       const res = await fetch(url);
       const data = await res.json();
       if (data.success) {
         setOrders(data.orders);
+        if (data.totalInDb !== undefined) {
+          setTotalOrdersInDb(data.totalInDb);
+        }
       }
     } catch (e) {
       console.error("Failed to load orders");
@@ -321,7 +329,7 @@ export default function AdminDashboard() {
       loadOrders();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderStatusFilter]);
+  }, [orderStatusFilter, orderDaysFilter]);
 
   // Update order status or payment status
   const handleUpdateOrder = async (orderId: string, statusPayload: { orderStatus?: string; paymentStatus?: string }) => {
@@ -924,8 +932,35 @@ export default function AdminDashboard() {
             {/* Orders Table */}
             <div className="lg:col-span-7 bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-900 rounded-3xl p-6 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <h2 className="text-sm font-extrabold text-zinc-805 dark:text-zinc-200">Customer Orders</h2>
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-extrabold text-zinc-805 dark:text-zinc-200">Customer Orders</h2>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-brand-orange border border-orange-200">
+                      {orderDaysFilter === "all" ? "সকল অর্ডার" : `বিগত ${orderDaysFilter} দিন`}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-zinc-400 font-medium mt-0.5">
+                    {orderDaysFilter === "all"
+                      ? `ডাটাবেজে সংরক্ষিত সর্বমোট ${orders.length}টি অর্ডার দেখাচ্ছে`
+                      : `বিগত ${orderDaysFilter} দিনের ${orders.length}টি সক্রিয় অর্ডার (ডাটাবেজে সংরক্ষিত মোট ${totalOrdersInDb || orders.length}টি)`}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                  {/* Timeframe Dropdown (Default: Last 4 Days) */}
+                  <select
+                    value={orderDaysFilter}
+                    onChange={(e) => setOrderDaysFilter(e.target.value)}
+                    className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[10px] font-bold rounded-xl p-1.5 outline-none text-zinc-700 dark:text-zinc-200"
+                    title="কয় দিনের অর্ডার দেখতে চান নির্বাচন করুন"
+                  >
+                    <option value="4">বিগত ৪ দিন (Last 4 Days)</option>
+                    <option value="7">বিগত ৭ দিন (Last 7 Days)</option>
+                    <option value="15">বিগত ১৫ দিন (Last 15 Days)</option>
+                    <option value="30">বিগত ৩০ দিন (Last 30 Days)</option>
+                    <option value="all">ডাটাবেজের সকল অর্ডার (All in DB)</option>
+                  </select>
+
                   {/* Phone Fraud Checker Input */}
                   <div className="flex items-center gap-1.5 flex-1 sm:flex-initial bg-zinc-50 dark:bg-zinc-950 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800">
                     <ShieldCheck size={14} className="text-emerald-600 ml-1.5" />
@@ -934,7 +969,7 @@ export default function AdminDashboard() {
                       placeholder="কুরিয়ার হিস্ট্রি চেক (01X...)"
                       value={courierSearchPhone}
                       onChange={(e) => setCourierSearchPhone(e.target.value)}
-                      className="bg-transparent text-[11px] font-bold px-1.5 py-0.5 outline-none w-36 sm:w-44 text-zinc-800 dark:text-zinc-200"
+                      className="bg-transparent text-[11px] font-bold px-1.5 py-0.5 outline-none w-32 sm:w-40 text-zinc-800 dark:text-zinc-200"
                     />
                     <button
                       onClick={() => {
@@ -945,12 +980,13 @@ export default function AdminDashboard() {
                           alert("অনুগ্রহ করে ১১ ডিজিটের মোবাইল নম্বর দিন");
                         }
                       }}
-                      className="bg-brand-orange hover:bg-orange-600 text-white text-[10px] font-bold px-2 py-1 rounded-lg transition"
+                      className="bg-brand-orange hover:bg-orange-600 text-white text-[10px] font-bold px-2 py-1 rounded-lg transition cursor-pointer"
                     >
                       চেক
                     </button>
                   </div>
 
+                  {/* Order Status Filter */}
                   <select
                     value={orderStatusFilter}
                     onChange={(e) => setOrderStatusFilter(e.target.value)}
@@ -963,9 +999,11 @@ export default function AdminDashboard() {
                     <option value="DELIVERED">Delivered</option>
                     <option value="CANCELLED">Cancelled</option>
                   </select>
+
                   <button
                     onClick={loadOrders}
-                    className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 rounded-xl transition"
+                    className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 rounded-xl transition cursor-pointer"
+                    title="রিফ্রেশ"
                   >
                     <RefreshCw size={14} className={orderLoading ? "animate-spin" : ""} />
                   </button>
