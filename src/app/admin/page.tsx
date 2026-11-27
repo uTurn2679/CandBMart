@@ -77,6 +77,7 @@ export default function AdminDashboard() {
   const [smsApiKey, setSmsApiKey] = useState("");
   const [smsSenderId, setSmsSenderId] = useState("");
   const [emailNotificationEnabled, setEmailNotificationEnabled] = useState(false);
+  const [resendApiKey, setResendApiKey] = useState("");
   const [smtpHost, setSmtpHost] = useState("smtp.gmail.com");
   const [smtpPort, setSmtpPort] = useState("465");
   const [smtpUser, setSmtpUser] = useState("");
@@ -260,6 +261,7 @@ export default function AdminDashboard() {
         setSmsApiKey(data.settings.SMS_API_KEY || "");
         setSmsSenderId(data.settings.SMS_SENDER_ID || "");
         setEmailNotificationEnabled(data.settings.NOTIFICATION_EMAIL_ENABLED === "true");
+        setResendApiKey(data.settings.RESEND_API_KEY || "");
         setSmtpHost(data.settings.SMTP_HOST || "smtp.gmail.com");
         setSmtpPort(data.settings.SMTP_PORT || "465");
         setSmtpUser(data.settings.SMTP_USER || "");
@@ -471,6 +473,7 @@ export default function AdminDashboard() {
           SMS_API_KEY: smsApiKey,
           SMS_SENDER_ID: smsSenderId,
           NOTIFICATION_EMAIL_ENABLED: emailNotificationEnabled ? "true" : "false",
+          RESEND_API_KEY: resendApiKey,
           SMTP_HOST: smtpHost,
           SMTP_PORT: smtpPort,
           SMTP_USER: smtpUser,
@@ -941,6 +944,13 @@ export default function AdminDashboard() {
                           className="flex-1 bg-brand-orange hover:bg-brand-orange/95 text-white p-2 rounded-xl text-[10px] font-bold transition shadow-lg shadow-brand-orange/10"
                         >
                           Dispatch
+                        </button>
+                        <button
+                          onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "OUT_FOR_DELIVERY" })}
+                          disabled={statusUpdateLoading || selectedOrder.orderStatus === "OUT_FOR_DELIVERY"}
+                          className="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 p-2 rounded-xl text-[10px] font-bold transition"
+                        >
+                          Out for Delivery
                         </button>
                         <button
                           onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "DELIVERED" })}
@@ -1929,6 +1939,26 @@ export default function AdminDashboard() {
 
                   {emailNotificationEnabled && (
                     <div className="space-y-4 p-4 bg-orange-50/40 dark:bg-zinc-950/50 rounded-2xl border border-orange-100 dark:border-zinc-800">
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 mb-1 flex items-center justify-between">
+                          <span>বিকল্প ১: Resend API Key (সহজে কোনো পাসওয়ার্ড ছাড়া ফ্রি ইমেইল পাঠাতে)</span>
+                          <span className="text-[9px] text-brand-orange font-bold">resend.com (3,000 Free Emails)</span>
+                        </label>
+                        <input
+                          type="password"
+                          value={resendApiKey}
+                          onChange={(e) => setResendApiKey(e.target.value)}
+                          placeholder="re_xxxxxxxxxxxxxxxxx (রেসেন্ড এপিআই কি থাকলে সরাসরি মেইল যাবে)"
+                          className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 text-xs outline-none focus:border-brand-orange transition font-mono"
+                        />
+                      </div>
+
+                      <div className="relative flex py-1 items-center">
+                        <div className="flex-grow border-t border-zinc-200 dark:border-zinc-800"></div>
+                        <span className="flex-shrink mx-3 text-[10px] font-bold text-zinc-400 uppercase">অথবা বিকল্প ২: নিজস্ব Gmail / Webmail SMTP</span>
+                        <div className="flex-grow border-t border-zinc-200 dark:border-zinc-800"></div>
+                      </div>
+
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold text-zinc-500 mb-1">SMTP Host</label>

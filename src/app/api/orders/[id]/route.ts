@@ -86,7 +86,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     // Process order status update
     if (orderStatus) {
-      if (!["PENDING", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"].includes(orderStatus)) {
+      if (!["PENDING", "PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"].includes(orderStatus)) {
         return NextResponse.json({ error: "Invalid order status." }, { status: 400 });
       }
       updateData.orderStatus = orderStatus;
@@ -145,15 +145,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       });
     });
 
-    // Auto-send SMS/Email notification if order status changed
-    if (orderStatus && ["PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"].includes(orderStatus)) {
+    // Auto-send SMS/Email notification on every phase of order lifecycle
+    if (orderStatus && ["PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"].includes(orderStatus)) {
       sendOrderNotification({
         orderNumber: updatedOrder.orderNumber,
         customerName: updatedOrder.customerName,
         customerPhone: updatedOrder.customerPhone,
         customerEmail: updatedOrder.customerEmail || updatedOrder.user?.email || null,
         totalAmount: updatedOrder.totalAmount,
-        status: (orderStatus === "PROCESSING" ? "CONFIRMED" : orderStatus) as any,
+        status: orderStatus as any,
+        notes: notes || undefined,
       }).catch((e) => console.error("Notification dispatch error:", e));
     }
 

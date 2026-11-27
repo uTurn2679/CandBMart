@@ -121,7 +121,7 @@ export async function POST(request: Request) {
     });
 
     // Auto-send SMS/Email notification on courier status change
-    if (["SHIPPED", "DELIVERED"].includes(mapped.orderStatus)) {
+    if (["SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(mapped.orderStatus)) {
       sendOrderNotification({
         orderNumber: order.orderNumber,
         customerName: order.customerName,
@@ -131,6 +131,8 @@ export async function POST(request: Request) {
         status: mapped.orderStatus as any,
         courierName: "পাঠাও কুরিয়ার",
         trackingCode: consignmentId || undefined,
+        currentLocation: hubLocation || undefined,
+        notes: mapped.banglaDetail,
       }).catch((e) => console.error("Notification error on Pathao webhook:", e));
     }
 
