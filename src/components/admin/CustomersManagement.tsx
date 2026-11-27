@@ -56,6 +56,29 @@ export default function CustomersManagement({ onSelectOrder }: { onSelectOrder?:
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [filterType, setFilterType] = useState<"ALL" | "REGISTERED" | "REPEAT">("ALL");
+  const [syncingSteadfast, setSyncingSteadfast] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
+
+  const handleSyncSteadfast = async () => {
+    try {
+      setSyncingSteadfast(true);
+      setSyncMessage("");
+      const res = await fetch("/api/admin/steadfast/sync-customers", { method: "POST" });
+      const data = await res.json();
+      if (data.success) {
+        setSyncMessage(`সফলভাবে ${data.data?.uniqueBuyers || 0} জন বায়ারের ডাটা সিঙ্ক হয়েছে!`);
+        await loadCustomers();
+      } else {
+        alert(data.message || "সিঙ্ক করতে ব্যর্থ হয়েছে।");
+      }
+    } catch (e) {
+      console.error("Steadfast sync error:", e);
+      alert("Steadfast থেকে তথ্য সিঙ্ক করার সময় সমস্যা হয়েছে।");
+    } finally {
+      setSyncingSteadfast(false);
+      setTimeout(() => setSyncMessage(""), 5000);
+    }
+  };
 
   const loadCustomers = async () => {
     setLoading(true);
@@ -105,14 +128,29 @@ export default function CustomersManagement({ onSelectOrder }: { onSelectOrder?:
             নিবন্ধিত ইউজার ও ক্রেতাদের তথ্য, মোবাইল নম্বর, ঠিকানা, মোট অর্ডারের সংখ্যা ও লাইফটাইম ভ্যালু
           </p>
         </div>
-        <button
-          onClick={loadCustomers}
-          disabled={loading}
-          className="flex items-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 px-3.5 py-2 rounded-xl text-xs font-bold transition disabled:opacity-50"
-        >
-          <RefreshCw size={13} className={loading ? "animate-spin text-brand-orange" : ""} />
-          <span>রিফ্রেশ</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {syncMessage && (
+            <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-300 animate-in fade-in">
+              {syncMessage}
+            </span>
+          )}
+          <button
+            onClick={handleSyncSteadfast}
+            disabled={syncingSteadfast}
+            className="flex items-center gap-1.5 bg-brand-orange hover:bg-orange-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw size={13} className={syncingSteadfast ? "animate-spin" : ""} />
+            <span>{syncingSteadfast ? "Steadfast সিঙ্ক হচ্ছে..." : "Steadfast থেকে কাস্টমার সিঙ্ক"}</span>
+          </button>
+          <button
+            onClick={loadCustomers}
+            disabled={loading}
+            className="flex items-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 px-3.5 py-2 rounded-xl text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw size={13} className={loading ? "animate-spin text-brand-orange" : ""} />
+            <span>রিফ্রেশ</span>
+          </button>
+        </div>
       </div>
 
       {/* KPI Stats Overview */}
