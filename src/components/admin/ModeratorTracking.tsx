@@ -462,13 +462,28 @@ export default function ModeratorTracking() {
       {/* ========================================================================= */}
       {!selectedModerator && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black uppercase tracking-wider text-zinc-400">
-              সকল অ্যাক্টিভ মডারেটর তালিকা ({moderators.length})
-            </h3>
-            <span className="text-[11px] text-zinc-500">
-              মডারেটরের নামের উপর ক্লিক করে বিস্তারিত কাজ ও পাই চার্ট দেখুন
-            </span>
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-1">
+            <div>
+              <h3 className="text-sm font-black text-zinc-900 dark:text-white flex items-center gap-2">
+                <UserCheck size={18} className="text-brand-orange" />
+                <span>উপলব্ধ মডারেটরগণ (Available Moderators) — {moderators.length} জন</span>
+              </h3>
+              <p className="text-[11px] text-zinc-500 mt-0.5">
+                মডারেটরের নামের উপর ক্লিক করে বিস্তারিত কাজ, অর্ডার রেকর্ড ও পাই চার্ট দেখুন
+              </p>
+            </div>
+
+            <button
+              onClick={() => {
+                setCreatedCredentials(null);
+                setCreateError(null);
+                setShowCreateModal(true);
+              }}
+              className="px-4 py-2 bg-brand-orange hover:bg-orange-600 text-white rounded-xl text-xs font-extrabold shadow-sm transition inline-flex items-center gap-1.5"
+            >
+              <UserPlus size={14} />
+              <span>+ নতুন মডারেটর তৈরি করুন</span>
+            </button>
           </div>
 
           {loading ? (
@@ -477,14 +492,27 @@ export default function ModeratorTracking() {
               <p className="text-xs font-bold text-zinc-500">মডারেটর তথ্য লোড হচ্ছে...</p>
             </div>
           ) : moderators.length === 0 ? (
-            <div className="p-16 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-100 dark:border-zinc-800">
-              <UserCheck className="w-12 h-12 text-zinc-300 mx-auto mb-3" />
-              <p className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
-                এখনো কোনো মডারেটর অ্যাকাউন্ট তৈরি করা হয়নি
+            <div className="p-12 text-center bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-100 dark:border-zinc-800 space-y-3">
+              <div className="w-16 h-16 rounded-full bg-orange-50 dark:bg-orange-950/40 text-brand-orange flex items-center justify-center mx-auto">
+                <UserCheck size={32} />
+              </div>
+              <h4 className="text-base font-black text-zinc-900 dark:text-white">
+                কোনো মডারেটর অ্যাকাউন্ট তৈরি করা নেই
+              </h4>
+              <p className="text-xs text-zinc-400 max-w-md mx-auto">
+                আপনার কর্মীদের জন্য ইউজার আইডি ও পাসওয়ার্ড তৈরি করে দিন। তারা মডারেটর প্যানেলে লগইন করে অর্ডার ও প্রোডাক্ট পরিচালনা করতে পারবে।
               </p>
-              <p className="text-xs text-zinc-400 mt-1">
-                "নতুন মডারেটর তৈরি করুন" বাটনে ক্লিক করে প্রথম মডারেটর যুক্ত করুন।
-              </p>
+              <button
+                onClick={() => {
+                  setCreatedCredentials(null);
+                  setCreateError(null);
+                  setShowCreateModal(true);
+                }}
+                className="mt-2 px-6 py-3 bg-brand-orange hover:bg-orange-600 text-white rounded-2xl text-xs font-black shadow-lg shadow-brand-orange/30 inline-flex items-center gap-2 transition cursor-pointer"
+              >
+                <UserPlus size={16} />
+                <span>নতুন মডারেটর তৈরি করুন (Create a New Moderator)</span>
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   User,
   ShoppingBag,
+  UserCheck,
 } from "lucide-react";
 
 interface AdminTopBarProps {
@@ -18,6 +19,7 @@ interface AdminTopBarProps {
   lowStockCount: number;
   onOpenOrders: () => void;
   onOpenLowStock: () => void;
+  onOpenModerators?: () => void;
 }
 
 export default function AdminTopBar({
@@ -25,6 +27,7 @@ export default function AdminTopBar({
   lowStockCount,
   onOpenOrders,
   onOpenLowStock,
+  onOpenModerators,
 }: AdminTopBarProps) {
   const { user, logout } = useAuth();
 
@@ -82,6 +85,19 @@ export default function AdminTopBar({
               <span className="absolute -top-1 -right-1 bg-amber-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center animate-pulse">
                 {lowStockCount}
               </span>
+            </button>
+          )}
+
+          {/* Moderator Track Quick Button */}
+          {onOpenModerators && (
+            <button
+              type="button"
+              onClick={onOpenModerators}
+              className="flex items-center gap-1.5 bg-brand-orange/15 hover:bg-brand-orange/25 text-brand-orange hover:text-white px-3 py-1.5 rounded-xl text-xs font-black border border-brand-orange/40 transition shadow-xs"
+              title="মডারেটর ট্র্যাকিং ও অ্যাক্টিভিটি চেক করুন"
+            >
+              <UserCheck size={14} className="text-brand-orange" />
+              <span>মডারেটর ট্র্যাকিং</span>
             </button>
           )}
 

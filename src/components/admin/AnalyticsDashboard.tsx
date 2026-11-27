@@ -24,6 +24,7 @@ import {
   Check,
   Briefcase,
   AlertCircle,
+  UserCheck,
 } from "lucide-react";
 
 export type TimeSegmentKey = "daily" | "weekly" | "monthly" | "yearly";
@@ -207,7 +208,11 @@ function SvgDonutChart({
   );
 }
 
-export default function AnalyticsDashboard() {
+interface AnalyticsDashboardProps {
+  onOpenModerators?: () => void;
+}
+
+export default function AnalyticsDashboard({ onOpenModerators }: AnalyticsDashboardProps = {}) {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -403,6 +408,18 @@ export default function AnalyticsDashboard() {
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          {/* Moderator Track Quick Link */}
+          {onOpenModerators && (
+            <button
+              onClick={onOpenModerators}
+              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/40 dark:hover:bg-orange-900/50 text-brand-orange border border-orange-200/80 dark:border-orange-900/60 text-xs font-black transition cursor-pointer shadow-xs"
+              title="মডারেটরদের কাজের হিসাব, সাকসেস/আনসাকসেসফুল ট্র্যাকিং"
+            >
+              <UserCheck size={14} className="text-brand-orange" />
+              <span>মডারেটর ট্র্যাকিং (Moderator Track)</span>
+            </button>
+          )}
+
           {/* Steadfast Live Sync Button */}
           <button
             onClick={handleSyncSteadfast}

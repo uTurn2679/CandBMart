@@ -833,6 +833,7 @@ export default function AdminDashboard() {
           setActiveTab("PRODUCTS");
           setProductStockFilter("LOW_STOCK");
         }}
+        onOpenModerators={() => setActiveTab("MODERATORS")}
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full flex flex-col gap-6">
@@ -958,6 +959,18 @@ export default function AdminDashboard() {
           </button>
 
           <button
+            onClick={() => setActiveTab("MODERATORS")}
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+              activeTab === "MODERATORS"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+            }`}
+          >
+            <UserCheck size={16} />
+            <span>মডারেটর ট্র্যাকিং (Moderator Track)</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("CUSTOMERS")}
             className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
               activeTab === "CUSTOMERS"
@@ -1019,18 +1032,6 @@ export default function AdminDashboard() {
           </button>
 
           <button
-            onClick={() => setActiveTab("MODERATORS")}
-            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
-              activeTab === "MODERATORS"
-                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
-            }`}
-          >
-            <UserCheck size={16} />
-            <span>মডারেটর ট্র্যাকিং (Moderator Track)</span>
-          </button>
-
-          <button
             onClick={() => setActiveTab("SETTINGS")}
             className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
               activeTab === "SETTINGS"
@@ -1044,7 +1045,9 @@ export default function AdminDashboard() {
         </div>
 
         {/* ================================== TAB 0: ANALYTICS & PROFIT ================================== */}
-        {activeTab === "ANALYTICS" && <AnalyticsDashboard />}
+        {activeTab === "ANALYTICS" && (
+          <AnalyticsDashboard onOpenModerators={() => setActiveTab("MODERATORS")} />
+        )}
 
         {/* ================================== TAB 1: ORDERS LISTINGS ================================== */}
         {activeTab === "ORDERS" && (
