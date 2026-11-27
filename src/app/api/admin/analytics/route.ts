@@ -106,12 +106,12 @@ export async function GET() {
       let deliveryExpense = 0;
 
       for (const order of segOrders) {
+        const isDelivered = order.orderStatus === "DELIVERED";
         const isCancelled = order.orderStatus === "CANCELLED";
-        if (order.orderStatus === "DELIVERED") deliveredCount++;
-        else if (isCancelled) returnedCount++;
-        else pendingCount++;
 
-        if (!isCancelled) {
+        if (isDelivered) {
+          deliveredCount++;
+          // Only actual Steadfast delivered orders generate realized cash & revenue
           grossRevenue += order.totalAmount;
           deliveryExpense += order.deliveryCharge || 0;
 
@@ -123,6 +123,11 @@ export async function GET() {
                 : (item.unitPrice * defaultBuyingCostPercent) / 100;
             cogs += costPrice * itemQty;
           }
+        } else if (isCancelled) {
+          returnedCount++;
+          // Cancelled/returned orders return to inventory, but incur courier return loss below
+        } else {
+          pendingCount++;
         }
       }
 

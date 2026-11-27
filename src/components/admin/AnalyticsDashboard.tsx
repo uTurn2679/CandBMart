@@ -226,6 +226,31 @@ export default function AnalyticsDashboard() {
   const [cogsPercentInput, setCogsPercentInput] = useState("60");
   const [returnLossInput, setReturnLossInput] = useState("120");
 
+  const [syncingSteadfast, setSyncingSteadfast] = useState(false);
+  const [syncToast, setSyncToast] = useState("");
+
+  const handleSyncSteadfast = async () => {
+    try {
+      setSyncingSteadfast(true);
+      setSyncToast("Steadfast কুরিয়ার থেকে সর্বশেষ ডেলিভারি ও রিটার্ন ডাটা সিঙ্ক হচ্ছে...");
+      const res = await fetch("/api/admin/steadfast/sync-customers", { method: "POST" });
+      const json = await res.json();
+      if (json.success) {
+        setSyncToast("Steadfast এর ডেলিভারি ও রিটার্ন তথ্য সফলভাবে সিঙ্ক হয়েছে! হিসাব আপডেট হচ্ছে...");
+        await fetchAnalytics();
+        setTimeout(() => setSyncToast(""), 4000);
+      } else {
+        alert(json.message || "Steadfast সিঙ্ক করতে সমস্যা হয়েছে।");
+        setSyncToast("");
+      }
+    } catch (e) {
+      console.error("Steadfast sync error:", e);
+      setSyncToast("");
+    } finally {
+      setSyncingSteadfast(false);
+    }
+  };
+
   const fetchAnalytics = async () => {
     try {
       setRefreshing(true);
@@ -365,17 +390,34 @@ export default function AnalyticsDashboard() {
             <TrendingUp size={20} className="text-brand-orange" />
             <span>অ্যানালিটিক্স, ব্যয় ও আসল লাভ ট্র্যাকিং</span>
           </h2>
-          <p className="text-xs text-zinc-400 mt-0.5 font-medium">
-            প্রতিদিনের অর্ডার, ডেলিভারি, রিটার্ন, মার্কেটিং ও কর্মী বেতন বাদ দিয়ে আসল লাভ হিসাব
+          <p className="text-xs text-zinc-500 mt-0.5 font-medium">
+            প্রতিদিনের অর্ডার, Steadfast ডেলিভারি ও রিটার্ন, মার্কেটিং ও কর্মী বেতন সমন্বয় করে আসল লাভ হিসাব
           </p>
+          {syncToast && (
+            <p className="text-xs font-bold text-orange-600 bg-orange-50 px-3 py-1 rounded-xl border border-orange-200 mt-2 inline-flex items-center gap-1.5 animate-in fade-in">
+              <RefreshCw size={12} className={syncingSteadfast ? "animate-spin" : ""} />
+              <span>{syncToast}</span>
+            </p>
+          )}
         </div>
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          {/* Steadfast Live Sync Button */}
+          <button
+            onClick={handleSyncSteadfast}
+            disabled={syncingSteadfast}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-brand-orange hover:bg-orange-600 text-white text-xs font-black transition shadow-sm disabled:opacity-50 cursor-pointer"
+            title="Steadfast কুরিয়ার থেকে সর্বশেষ ডেলিভারি ও রিটার্ন ডাটা সিঙ্ক করে লাভ-ক্ষতি হিসাব করুন"
+          >
+            <RefreshCw size={13} className={syncingSteadfast ? "animate-spin" : ""} />
+            <span>{syncingSteadfast ? "Steadfast সিঙ্ক হচ্ছে..." : "Steadfast লাইভ সিঙ্ক"}</span>
+          </button>
+
           {/* Configure Operating Expenses Button */}
           <button
             onClick={() => setShowSettingsModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-bold transition"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-bold transition cursor-pointer"
             title="মার্কেটিং ও কর্মী বেতন বাজেট সেটিংস"
           >
             <Settings2 size={14} className="text-brand-orange" />
@@ -386,7 +428,7 @@ export default function AnalyticsDashboard() {
           <button
             onClick={handleDownloadExcel}
             disabled={downloadingExcel}
-            className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-2xl text-xs font-extrabold transition shadow-md shadow-emerald-600/20 disabled:opacity-50"
+            className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-2xl text-xs font-extrabold transition shadow-md shadow-emerald-600/20 disabled:opacity-50 cursor-pointer"
           >
             <FileSpreadsheet size={14} />
             <span>{downloadingExcel ? "ডাউনলোড..." : "এক্সেল শিট"}</span>
@@ -397,7 +439,7 @@ export default function AnalyticsDashboard() {
           <button
             onClick={fetchAnalytics}
             disabled={refreshing}
-            className="p-2.5 rounded-2xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 transition"
+            className="p-2.5 rounded-2xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 transition cursor-pointer"
             title="রিফ্রেশ"
           >
             <RefreshCw size={14} className={refreshing ? "animate-spin text-brand-orange" : ""} />
@@ -509,12 +551,15 @@ export default function AnalyticsDashboard() {
         {/* Top Header Row: Revenue, Total Cost, Net Profit */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 pb-6 border-b border-zinc-200">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[11px] font-black uppercase tracking-widest text-zinc-500">
                 {currentSegment.label} আসল নিট লাভ (ACTUAL NET PROFIT)
               </span>
               <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200 font-bold">
                 {currentSegment.periodDescription}
+              </span>
+              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold flex items-center gap-1">
+                <CheckCircle2 size={11} className="text-emerald-600" /> Steadfast ডেলিভারি ও রিটার্ন ডাটা সমন্বয়কৃত
               </span>
             </div>
             
@@ -650,10 +695,13 @@ export default function AnalyticsDashboard() {
           <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 shadow-xs hover:border-emerald-300 transition">
             <span className="text-zinc-900 block text-[11px] font-black uppercase flex items-center gap-1">
               <DollarSign size={13} className="text-emerald-600" />
-              মোট বিক্রি (+)
+              সফল ডেলিভারি বিক্রি (+)
             </span>
             <span className="text-lg font-black text-emerald-600 mt-1 block">
               ৳{currentSegment.grossRevenue.toLocaleString()}
+            </span>
+            <span className="text-[10px] text-zinc-500 font-semibold block mt-0.5">
+              Steadfast ডেলিভারি কালেকশন
             </span>
           </div>
 
@@ -661,10 +709,13 @@ export default function AnalyticsDashboard() {
           <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 shadow-xs hover:border-amber-300 transition">
             <span className="text-zinc-900 block text-[11px] font-black uppercase flex items-center gap-1">
               <ShoppingBag size={13} className="text-amber-600" />
-              পণ্যের ক্রয়মূল্য (-)
+              ডেলিভারি পণ্যের ক্রয়মূল্য (-)
             </span>
             <span className="text-lg font-black text-amber-600 mt-1 block">
               -৳{currentSegment.cogs.toLocaleString()}
+            </span>
+            <span className="text-[10px] text-zinc-500 font-semibold block mt-0.5">
+              বিক্রিত পণ্যের ক্রয়মূল্য
             </span>
           </div>
 
@@ -677,6 +728,9 @@ export default function AnalyticsDashboard() {
             <span className="text-lg font-black text-purple-600 mt-1 block">
               -৳{currentSegment.marketingCost.toLocaleString()}
             </span>
+            <span className="text-[10px] text-zinc-500 font-semibold block mt-0.5">
+              বুস্টিং ও বিজ্ঞাপন
+            </span>
           </div>
 
           {/* Employee Salary / Staff Pay (-) */}
@@ -687,6 +741,9 @@ export default function AnalyticsDashboard() {
             </span>
             <span className="text-lg font-black text-blue-600 mt-1 block">
               -৳{currentSegment.employeeFees.toLocaleString()}
+            </span>
+            <span className="text-[10px] text-zinc-500 font-semibold block mt-0.5">
+              সকল কর্মচারীর বেতন
             </span>
           </div>
 
@@ -699,16 +756,22 @@ export default function AnalyticsDashboard() {
             <span className="text-lg font-black text-zinc-700 mt-1 block">
               -৳{currentSegment.otherCost.toLocaleString()}
             </span>
+            <span className="text-[10px] text-zinc-500 font-semibold block mt-0.5">
+              প্যাকেজিং, বিদ্যুৎ ও অফিস
+            </span>
           </div>
 
           {/* Courier & Return Loss (-) */}
           <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 shadow-xs hover:border-rose-300 transition">
             <span className="text-zinc-900 block text-[11px] font-black uppercase flex items-center gap-1">
               <Truck size={13} className="text-rose-600" />
-              কুরিয়ার ও রিটার্ন (-)
+              কুরিয়ার রিটার্ন ক্ষতি (-)
             </span>
             <span className="text-lg font-black text-rose-600 mt-1 block">
               -৳{currentSegment.courierAndReturnLoss.toLocaleString()}
+            </span>
+            <span className="text-[10px] text-zinc-500 font-semibold block mt-0.5">
+              Steadfast রিটার্ন পার্সেল ক্ষতি
             </span>
           </div>
 
