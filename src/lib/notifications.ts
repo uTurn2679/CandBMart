@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import nodemailer from "nodemailer";
-import { generateInvoicePdfBuffer } from "@/lib/pdfGenerator";
 
 export interface NotificationPayload {
   orderNumber: string;
@@ -78,27 +77,11 @@ export async function sendOrderNotification(payload: NotificationPayload) {
       console.log(`[Auto-SMS Preview] To: ${payload.customerPhone} | Message: ${smsText}`);
     }
 
-    // 4. Dispatch Email with official Cash Memo & Direct PDF Attachment
+    // 4. Dispatch Email with official Cash Memo HTML (no PDF attachment)
     if (emailEnabled) {
-      // Generate PDF buffer for invoice attachment
-      let pdfAttachment: { filename: string; content: Buffer; contentType: string } | undefined = undefined;
-      try {
-        if (orderRecord) {
-          const pdfBuffer = await generateInvoicePdfBuffer(orderRecord);
-          const safeOrderNum = (payload.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
-          pdfAttachment = {
-            filename: `Cash-Memo-${safeOrderNum}.pdf`,
-            content: pdfBuffer,
-            contentType: "application/pdf",
-          };
-        }
-      } catch (pdfErr) {
-        console.error("Failed to generate PDF buffer for email attachment:", pdfErr);
-      }
-
       // A. Send to customer if email is provided
       if (targetEmail) {
-        await dispatchEmail(targetEmail, emailSubject, emailHtml, config, pdfAttachment).catch((e) =>
+        await dispatchEmail(targetEmail, emailSubject, emailHtml, config).catch((e) =>
           console.error("Customer email dispatch failed:", e)
         );
       } else {
@@ -108,7 +91,7 @@ export async function sendOrderNotification(payload: NotificationPayload) {
       // B. When order is placed (CONFIRMED), also send Cash Memo copy to store Admin
       if (payload.status === "CONFIRMED" && adminEmail && adminEmail.toLowerCase() !== targetEmail?.toLowerCase()) {
         const adminSubject = `[নতুন অর্ডার ক্যাশ মেমো] #${payload.orderNumber} - ${payload.customerName} (৳${payload.totalAmount.toLocaleString()})`;
-        await dispatchEmail(adminEmail, adminSubject, emailHtml, config, pdfAttachment).catch((e) =>
+        await dispatchEmail(adminEmail, adminSubject, emailHtml, config).catch((e) =>
           console.error("Admin cash memo copy email dispatch failed:", e)
         );
       }
