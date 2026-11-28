@@ -378,7 +378,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <div className="flex items-center gap-2">
                 {(user.role === "ADMIN" || user.role === "MODERATOR") && (
                   <Link
-                    href="/admin"
+                    href={user.role === "MODERATOR" ? "/moderator" : "/admin"}
                     className="flex flex-col items-center cursor-pointer text-brand-orange hover:text-brand-orange/80 transition relative"
                     title={user.role === "MODERATOR" ? "মডারেটর ড্যাশবোর্ড" : "এডমিন ড্যাশবোর্ড"}
                   >
@@ -558,7 +558,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </Link>
               {user && (user.role === "ADMIN" || user.role === "MODERATOR") && (
                 <Link
-                  href="/admin"
+                  href={user.role === "MODERATOR" ? "/moderator" : "/admin"}
                   onClick={() => setMobileMenuOpen(false)}
                   className="px-3.5 py-2.5 bg-brand-orange/10 text-brand-orange hover:bg-brand-orange/20 rounded-xl transition flex items-center justify-between font-bold text-xs border border-brand-orange/20"
                 >
@@ -575,7 +575,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
               {!user && (
                 <Link
-                  href="/signin"
+                  href="/signin?portal=moderator"
                   onClick={() => setMobileMenuOpen(false)}
                   className="px-3 py-2 text-zinc-600 dark:text-zinc-400 hover:text-brand-orange hover:bg-zinc-50 dark:hover:bg-zinc-900 rounded-xl transition flex items-center gap-2 text-xs font-semibold"
                 >
