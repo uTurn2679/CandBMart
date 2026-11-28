@@ -38,6 +38,52 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
   const handleDownloadPdf = async () => {
     try {
       setDownloading(true);
+      const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
+
+      // 1. Client-side crisp rendering via html2canvas & jsPDF for 100% perfect Bengali ligatures & Times New Roman
+      if (invoiceRef.current) {
+        try {
+          const html2canvas = (await import("html2canvas")).default;
+          const { jsPDF } = await import("jspdf");
+
+          const canvas = await html2canvas(invoiceRef.current, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            backgroundColor: "#ffffff",
+          });
+
+          const imgData = canvas.toDataURL("image/png");
+          const pdf = new jsPDF({
+            orientation: "portrait",
+            unit: "mm",
+            format: "a4",
+          });
+
+          const imgWidth = 210;
+          const pageHeight = 297;
+          const imgHeight = (canvas.height * imgWidth) / canvas.width;
+          let heightLeft = imgHeight;
+          let position = 0;
+
+          pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight, undefined, "FAST");
+          heightLeft -= pageHeight;
+
+          while (heightLeft > 0) {
+            position = heightLeft - imgHeight;
+            pdf.addPage();
+            pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight, undefined, "FAST");
+            heightLeft -= pageHeight;
+          }
+
+          pdf.save(`Cash-Memo-${safeOrderNum}.pdf`);
+          return;
+        } catch (canvasErr) {
+          console.warn("Client-side html2canvas PDF export failed, trying server API:", canvasErr);
+        }
+      }
+
+      // 2. Server API fallback
       const identifier = order.orderNumber || order.id;
       const res = await fetch(`/api/orders/${identifier}/pdf?v=${Date.now()}`, {
         cache: "no-store",
@@ -52,8 +98,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
         const a = document.createElement("a");
         a.style.display = "none";
         a.href = url;
-        const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
-        a.download = `Cash-Memo-${safeOrderNum}-v${Date.now().toString().slice(-4)}.pdf`;
+        a.download = `Cash-Memo-${safeOrderNum}.pdf`;
         document.body.appendChild(a);
         a.click();
         setTimeout(() => {

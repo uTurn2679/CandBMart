@@ -4,73 +4,8 @@ import os from "os";
 import { exec } from "child_process";
 import { promisify } from "util";
 import { jsPDF } from "jspdf";
-import sharp from "sharp";
 
 const execAsync = promisify(exec);
-
-function escapeXml(unsafe: string): string {
-  return String(unsafe || "").replace(/[<>&'"]/g, (c) => {
-    switch (c) {
-      case "<": return "&lt;";
-      case ">": return "&gt;";
-      case "&": return "&amp;";
-      case "'": return "&apos;";
-      case "\"": return "&quot;";
-    }
-    return c;
-  });
-}
-
-// Memory cache for rendered Bengali image snippets via HarfBuzz
-const textImgCache = new Map<string, { dataUrl: string; width: number; height: number }>();
-
-async function renderBengaliSnippet(
-  text: string,
-  fontSize: number = 30,
-  isBold: boolean = false,
-  color: string = "#0f172a"
-): Promise<{ dataUrl: string; width: number; height: number } | null> {
-  const cleanText = String(text || "").trim();
-  if (!cleanText) return null;
-
-  const cacheKey = `${cleanText}_${fontSize}_${isBold}_${color}`;
-  if (textImgCache.has(cacheKey)) {
-    return textImgCache.get(cacheKey)!;
-  }
-
-  try {
-    const fontPath = path.join(process.cwd(), "public", "fonts", "NotoSansBengali.ttf");
-    const escaped = escapeXml(cleanText);
-
-    const svg = `
-    <svg width="1200" height="120" xmlns="http://www.w3.org/2000/svg">
-      <style>
-        @font-face {
-          font-family: 'Noto Sans Bengali';
-          src: url('${fontPath.replace(/\\/g, "/")}');
-        }
-      </style>
-      <text x="10" y="70" fill="${color}" font-family="'Noto Sans Bengali', sans-serif" font-weight="${isBold ? "bold" : "normal"}" font-size="${fontSize}">${escaped}</text>
-    </svg>
-    `;
-
-    const { data, info } = await sharp(Buffer.from(svg))
-      .trim()
-      .png()
-      .toBuffer({ resolveWithObject: true });
-
-    const res = {
-      dataUrl: "data:image/png;base64," + data.toString("base64"),
-      width: info.width,
-      height: info.height,
-    };
-    textImgCache.set(cacheKey, res);
-    return res;
-  } catch (err) {
-    console.warn("Failed to render Bengali snippet via HarfBuzz/Sharp:", err);
-    return null;
-  }
-}
 
 // Cache for public logo
 let cachedLogoBase64: string | null = null;
@@ -652,13 +587,11 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
   doc.setTextColor(15, 23, 42);
   doc.text("Grihokathon", margin + 19, y + 4.5);
 
-  // Bengali Tagline (HarfBuzz shaped)
-  const tagImg = await renderBengaliSnippet("ঘর সাজাতে আপনার সাথে", 24, true, "#ea580c");
-  if (tagImg && tagImg.height > 0) {
-    const tagH = 3.2;
-    const tagW = (tagImg.width / tagImg.height) * tagH;
-    doc.addImage(tagImg.dataUrl, "PNG", margin + 19, y + 6.5, tagW, tagH);
-  }
+  // Tagline in Times New Roman Bold (Brand Orange)
+  setTimes("bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(234, 88, 12);
+  doc.text("Ghar Sajate Apnar Sathe", margin + 19, y + 9);
 
   setTimes("normal");
   doc.setFontSize(8.5);
@@ -714,21 +647,9 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
   doc.text("BILL TO / CUSTOMER DETAILS:", margin + 4, y + 5);
 
   const custName = String(order.customerName || "Customer");
-  if (hasBengali(custName)) {
-    const custImg = await renderBengaliSnippet(custName, 28, true, "#0f172a");
-    if (custImg && custImg.height > 0) {
-      const custH = 4.2;
-      const custW = Math.min(midX - margin - 8, (custImg.width / custImg.height) * custH);
-      doc.addImage(custImg.dataUrl, "PNG", margin + 4, y + 7.5, custW, custH);
-    } else {
-      printSmart(custName, margin + 4, y + 10.5, {}, "bold");
-    }
-  } else {
-    doc.setFontSize(10);
-    doc.setTextColor(15, 23, 42);
-    setTimes("bold");
-    doc.text(custName, margin + 4, y + 10.5);
-  }
+  doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
+  printSmart(custName, margin + 4, y + 10.5, {}, "bold");
 
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
@@ -736,20 +657,15 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
   doc.text(`Phone: ${order.customerPhone || "N/A"}`, margin + 4, y + 16);
 
   const addressText = String(order.deliveryAddress || "N/A");
+  const addressLines = doc.splitTextToSize(`Address: ${addressText}`, midX - margin - 8);
   if (hasBengali(addressText)) {
-    const addrImg = await renderBengaliSnippet(`Address: ${addressText}`, 24, false, "#475569");
-    if (addrImg && addrImg.height > 0) {
-      const addrH = 3.6;
-      const addrW = Math.min(midX - margin - 8, (addrImg.width / addrImg.height) * addrH);
-      doc.addImage(addrImg.dataUrl, "PNG", margin + 4, y + 18.5, addrW, addrH);
-    } else {
-      const addressLines = doc.splitTextToSize(`Address: ${addressText}`, midX - margin - 8);
-      doc.text(addressLines.slice(0, 2), margin + 4, y + 21);
-    }
+    setBengali("normal");
   } else {
-    const addressLines = doc.splitTextToSize(`Address: ${addressText}`, midX - margin - 8);
-    doc.text(addressLines.slice(0, 2), margin + 4, y + 21);
+    setTimes("normal");
   }
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(addressLines.slice(0, 2), margin + 4, y + 21);
 
   // Meta Right
   doc.setFontSize(8);
@@ -816,17 +732,12 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
 
     let rowHeight = 7.5;
 
-    // Render Bengali Part via HarfBuzz / Sharp for 100% proper ligatures
+    // Render Product Name: Line 1 Bengali / Primary, Line 2 English (if available)
     if (hasBengali(bnPart)) {
-      const bnImg = await renderBengaliSnippet(bnPart, 32, true, "#0f172a");
-      if (bnImg && bnImg.height > 0) {
-        const bnH = 4.2;
-        const bnW = Math.min(80, (bnImg.width / bnImg.height) * bnH);
-        doc.addImage(bnImg.dataUrl, "PNG", colX.item, rowY - 3.4, bnW, bnH);
-      } else {
-        setBengali("bold");
-        doc.text(bnPart, colX.item, rowY);
-      }
+      setBengali("bold");
+      doc.setFontSize(9);
+      doc.setTextColor(15, 23, 42);
+      doc.text(bnPart, colX.item, rowY);
     } else {
       setTimes("bold");
       doc.setFontSize(9);
@@ -834,7 +745,6 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
       doc.text(bnPart, colX.item, rowY);
     }
 
-    // Render English Part in Times New Roman
     if (enPart) {
       setTimes("normal");
       doc.setFontSize(7.5);
@@ -852,6 +762,7 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
 
     // Qty, Unit, Total
     doc.setTextColor(15, 23, 42);
+    setTimes("normal");
     doc.text(String(qty), colX.qty, rowY, { align: "center" });
     doc.text(`${unitPrice.toLocaleString("en-US")} TK`, colX.unitPrice, rowY, { align: "right" });
     setTimes("bold");
@@ -873,23 +784,17 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
   const mathX = pageWidth - margin;
   const labelX = pageWidth - margin - 50;
 
-  // Terms & Notice (HarfBuzz shaped Bengali)
-  const noticeTitleImg = await renderBengaliSnippet("শর্তাবলী ও নোটিশ:", 24, true, "#0f172a");
-  if (noticeTitleImg) {
-    doc.addImage(noticeTitleImg.dataUrl, "PNG", margin, y, (noticeTitleImg.width / noticeTitleImg.height) * 3.5, 3.5);
-  }
+  // Terms & Notice (Clean Times New Roman)
+  doc.setFontSize(8.5);
+  setTimes("bold");
+  doc.setTextColor(15, 23, 42);
+  doc.text("Terms & Notice:", margin, y);
 
-  const noticeBodyImg = await renderBengaliSnippet(
-    "পণ্য গ্রহণের সময় ডেলিভারি ম্যানের সামনে চেক করে নিন। কোনো ত্রুটি থাকলে তৎক্ষণাৎ আমাদের হটলাইনে জানান।",
-    20,
-    false,
-    "#64748b"
-  );
-  if (noticeBodyImg) {
-    const bodyH = 3;
-    const bodyW = Math.min(95, (noticeBodyImg.width / noticeBodyImg.height) * bodyH);
-    doc.addImage(noticeBodyImg.dataUrl, "PNG", margin, y + 4.5, bodyW, bodyH);
-  }
+  setTimes("normal");
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text("Please inspect your parcel in front of the delivery agent.", margin, y + 4.5);
+  doc.text("For any issues, immediately call our hotline: +880 1804-914606", margin, y + 8.5);
 
   doc.setFontSize(8.5);
   setTimes("normal");
@@ -925,22 +830,18 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
   doc.setTextColor(234, 88, 12);
   doc.text(`${grandTotal.toLocaleString("en-US")} TK`, mathX, y, { align: "right" });
 
-  // Footer in Times New Roman + Bengali Appreciation
+  // Footer in Times New Roman
   const footerY = 270;
   doc.setDrawColor(241, 245, 249);
   doc.line(margin, footerY, pageWidth - margin, footerY);
 
-  const footerImg = await renderBengaliSnippet(
-    "কম্পিউটার জেনারেটেড ইনভয়েস। কোনো সইয়ের প্রয়োজন নেই। গৃহকথন বেছে নেওয়ার জন্য ধন্যবাদ!",
-    20,
-    false,
-    "#94a3b8"
-  );
-  if (footerImg) {
-    const footH = 3;
-    const footW = Math.min(125, (footerImg.width / footerImg.height) * footH);
-    doc.addImage(footerImg.dataUrl, "PNG", margin, footerY + 3.5, footW, footH);
-  }
+  setTimes("normal");
+  doc.setFontSize(8);
+  doc.setTextColor(148, 163, 184);
+  doc.text("Computer generated invoice. No signature required.", margin, footerY + 4);
+  setTimes("bold");
+  doc.setTextColor(71, 85, 105);
+  doc.text("Thank you for choosing Grihokathon!", margin, footerY + 8);
 
   setTimes("bold");
   doc.setFontSize(7.5);
