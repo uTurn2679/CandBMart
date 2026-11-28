@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { sendOrderNotification } from "@/lib/notifications";
 
 export async function GET(request: Request) {
   try {
@@ -154,6 +155,22 @@ export async function POST(request: Request) {
         payment: true,
       },
     });
+
+    // Auto-send confirmation & official Cash Memo email with PDF attachment if customerEmail is provided!
+    if (customerEmail && String(customerEmail).trim()) {
+      try {
+        await sendOrderNotification({
+          orderNumber: order.orderNumber,
+          customerName: order.customerName,
+          customerPhone: order.customerPhone,
+          customerEmail: String(customerEmail).trim(),
+          totalAmount: order.totalAmount,
+          status: "CONFIRMED",
+        });
+      } catch (notifErr) {
+        console.error("Failed to auto-send order notification for manual order:", notifErr);
+      }
+    }
 
     return NextResponse.json({ success: true, order });
   } catch (error) {

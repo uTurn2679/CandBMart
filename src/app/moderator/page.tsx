@@ -443,7 +443,11 @@ export default function ModeratorDashboard() {
 
       const data = await res.json();
       if (res.ok && (data.success || data.order)) {
-        showToast("ম্যানুয়াল অর্ডার সফলভাবে তৈরি হয়েছে!");
+        showToast(
+          manualForm.customerEmail
+            ? `ম্যানুয়াল অর্ডার তৈরি হয়েছে এবং ${manualForm.customerEmail} এ ক্যাশ মেমো পাঠানো হয়েছে!`
+            : "ম্যানুয়াল অর্ডার সফলভাবে তৈরি হয়েছে!"
+        );
         setShowManualOrderModal(false);
         setManualForm({
           customerName: "",
@@ -1434,7 +1438,7 @@ export default function ModeratorDashboard() {
                 </div>
 
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">ইমেইল (ঐচ্ছিক)</label>
+                  <label className="block font-medium text-slate-700 mb-1">কাস্টমার ইমেইল (মেমো পাঠানোর জন্য)</label>
                   <input
                     type="email"
                     placeholder="customer@gmail.com"
