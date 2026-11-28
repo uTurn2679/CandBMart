@@ -53,7 +53,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
         a.style.display = "none";
         a.href = url;
         const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
-        a.download = `Cash-Memo-${safeOrderNum}.pdf`;
+        a.download = `Cash-Memo-${safeOrderNum}-v${Date.now().toString().slice(-4)}.pdf`;
         document.body.appendChild(a);
         a.click();
         setTimeout(() => {

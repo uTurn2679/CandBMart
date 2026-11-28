@@ -715,7 +715,9 @@ function generateJsPdfFallback(order: any): Buffer {
       setTimes("normal");
     }
     const prodNameLines = doc.splitTextToSize(safeName, 78);
-    doc.text(prodNameLines[0] || "", colX.item, rowY);
+    prodNameLines.slice(0, 2).forEach((line: string, lineIdx: number) => {
+      doc.text(line, colX.item, rowY + lineIdx * 4);
+    });
 
     doc.setTextColor(100, 116, 139);
     const rawVariant = String(item.variantName || item.variant?.variantName || "Standard");
@@ -727,7 +729,7 @@ function generateJsPdfFallback(order: any): Buffer {
     doc.text(`${unitPrice.toLocaleString("en-US")} TK`, colX.unitPrice, rowY, { align: "right" });
     doc.text(`${totalPrice.toLocaleString("en-US")} TK`, colX.totalPrice, rowY, { align: "right" });
 
-    y += 8;
+    y += prodNameLines.length > 1 ? 12 : 8;
     doc.setDrawColor(241, 245, 249);
     doc.line(margin, y, pageWidth - margin, y);
   });
