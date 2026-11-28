@@ -40,20 +40,26 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
       setDownloading(true);
       const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
 
-      // 1. Client-side crisp rendering via html2canvas & jsPDF for 100% perfect Bengali ligatures & Times New Roman
+      // 1. Client-side high-DPI rendering via html-to-image & jsPDF for 100% perfect Bengali ligatures & Times New Roman
       if (invoiceRef.current) {
         try {
-          const html2canvas = (await import("html2canvas")).default;
+          const { toPng } = await import("html-to-image");
           const { jsPDF } = await import("jspdf");
 
-          const canvas = await html2canvas(invoiceRef.current, {
-            scale: 2,
-            useCORS: true,
-            logging: false,
+          const dataUrl = await toPng(invoiceRef.current, {
+            quality: 1,
+            pixelRatio: 2,
             backgroundColor: "#ffffff",
+            cacheBust: true,
           });
 
-          const imgData = canvas.toDataURL("image/png");
+          const img = new Image();
+          img.src = dataUrl;
+          await new Promise((resolve, reject) => {
+            img.onload = () => resolve(true);
+            img.onerror = reject;
+          });
+
           const pdf = new jsPDF({
             orientation: "portrait",
             unit: "mm",
@@ -62,24 +68,24 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
 
           const imgWidth = 210;
           const pageHeight = 297;
-          const imgHeight = (canvas.height * imgWidth) / canvas.width;
+          const imgHeight = (img.height * imgWidth) / img.width;
           let heightLeft = imgHeight;
           let position = 0;
 
-          pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight, undefined, "FAST");
+          pdf.addImage(dataUrl, "PNG", 0, position, imgWidth, imgHeight, undefined, "FAST");
           heightLeft -= pageHeight;
 
           while (heightLeft > 0) {
             position = heightLeft - imgHeight;
             pdf.addPage();
-            pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight, undefined, "FAST");
+            pdf.addImage(dataUrl, "PNG", 0, position, imgWidth, imgHeight, undefined, "FAST");
             heightLeft -= pageHeight;
           }
 
           pdf.save(`Cash-Memo-${safeOrderNum}.pdf`);
           return;
         } catch (canvasErr) {
-          console.warn("Client-side html2canvas PDF export failed, trying server API:", canvasErr);
+          console.warn("Client-side html-to-image PDF export failed, trying server API:", canvasErr);
         }
       }
 

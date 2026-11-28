@@ -4,6 +4,7 @@ import os from "os";
 import { exec } from "child_process";
 import { promisify } from "util";
 import { jsPDF } from "jspdf";
+import puppeteer from "puppeteer-core";
 
 const execAsync = promisify(exec);
 
@@ -733,23 +734,24 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
     let rowHeight = 7.5;
 
     // Render Product Name: Line 1 Bengali / Primary, Line 2 English (if available)
+    const maxItemWidth = colX.variant - colX.item - 4;
     if (hasBengali(bnPart)) {
       setBengali("bold");
       doc.setFontSize(9);
       doc.setTextColor(15, 23, 42);
-      doc.text(bnPart, colX.item, rowY);
+      doc.text(bnPart, colX.item, rowY, { maxWidth: maxItemWidth });
     } else {
       setTimes("bold");
       doc.setFontSize(9);
       doc.setTextColor(15, 23, 42);
-      doc.text(bnPart, colX.item, rowY);
+      doc.text(bnPart, colX.item, rowY, { maxWidth: maxItemWidth });
     }
 
     if (enPart) {
       setTimes("normal");
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
-      doc.text(enPart, colX.item, rowY + 4);
+      doc.text(enPart, colX.item, rowY + 4, { maxWidth: maxItemWidth });
       rowHeight = 11.5;
     }
 
@@ -856,34 +858,54 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
 }
 
 /**
- * Main export: generates PDF buffer using native Chromium/Edge for 100% pixel-perfect
- * Bengali typography, falling back to HarfBuzz-powered clean jsPDF if no headless browser is available.
+ * Main export: generates PDF buffer using native Chromium/Edge via puppeteer-core
+ * for 100% pixel-perfect Bengali typography (HarfBuzz text shaping),
+ * falling back to clean jsPDF if no headless browser can be launched.
  */
 export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
   const browserPath = findSystemBrowserPath();
 
   if (browserPath) {
     let tmpDir: string | null = null;
+    let browser: any = null;
     try {
-      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cash-memo-"));
-      const htmlFile = path.join(tmpDir, "invoice.html");
-      const pdfFile = path.join(tmpDir, "invoice.pdf");
-
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cashmemo-profile-"));
       const htmlContent = buildInvoiceHtml(order);
-      fs.writeFileSync(htmlFile, htmlContent, "utf-8");
 
-      // Execute headless browser to print pixel-perfect PDF with full Bengali shaping (HarfBuzz)
-      const fileUrl = "file:///" + htmlFile.replace(/\\/g, "/");
-      const command = `"${browserPath}" --headless=new --no-sandbox --disable-gpu --disable-extensions --user-data-dir="${tmpDir}" --no-pdf-header-footer --print-to-pdf="${pdfFile}" "${fileUrl}"`;
-      
-      await execAsync(command, { timeout: 20000 });
+      browser = await puppeteer.launch({
+        executablePath: browserPath,
+        headless: true,
+        userDataDir: tmpDir,
+        args: [
+          "--no-sandbox",
+          "--disable-setuid-sandbox",
+          "--disable-gpu",
+          "--disable-dev-shm-usage",
+          "--no-first-run",
+          "--no-default-browser-check"
+        ]
+      });
 
-      if (fs.existsSync(pdfFile) && fs.statSync(pdfFile).size > 1000) {
-        const pdfBuffer = fs.readFileSync(pdfFile);
-        return pdfBuffer;
-      }
+      const page = await browser.newPage();
+      await page.setContent(htmlContent, { waitUntil: "networkidle0", timeout: 15000 });
+
+      const pdfUint8 = await page.pdf({
+        format: "A4",
+        printBackground: true,
+        margin: { top: "12mm", bottom: "12mm", left: "15mm", right: "15mm" }
+      });
+
+      await browser.close();
+      browser = null;
+
+      return Buffer.from(pdfUint8);
     } catch (browserError) {
       console.warn("Headless browser PDF printing failed, using fallback jsPDF:", browserError);
+      if (browser) {
+        try {
+          await browser.close();
+        } catch {}
+      }
     } finally {
       if (tmpDir && fs.existsSync(tmpDir)) {
         try {
@@ -893,6 +915,6 @@ export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
     }
   }
 
-  // Tier 2 Fallback: HarfBuzz-powered jsPDF
+  // Tier 2 Fallback: clean jsPDF
   return await generateJsPdfFallback(order);
 }

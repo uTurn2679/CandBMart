@@ -35,7 +35,9 @@ import {
   FileText,
   Printer,
   Mail,
-  UserCheck
+  UserCheck,
+  Search,
+  Filter,
 } from "lucide-react";
 
 export default function AdminDashboard() {
@@ -69,6 +71,8 @@ export default function AdminDashboard() {
   const [sendingToSteadfast, setSendingToSteadfast] = useState(false);
   const [courierSearchPhone, setCourierSearchPhone] = useState("");
   const [activeCourierModalPhone, setActiveCourierModalPhone] = useState<string | null>(null);
+  const [orderSearchQuery, setOrderSearchQuery] = useState("");
+  const [verifyingOrder, setVerifyingOrder] = useState<any | null>(null);
   // Custom discount for bargaining / negotiated price
   const [customDiscountInput, setCustomDiscountInput] = useState("0");
   const [updatingDiscount, setUpdatingDiscount] = useState(false);
@@ -78,6 +82,15 @@ export default function AdminDashboard() {
       setCustomDiscountInput(String(selectedOrder.discountAmount ?? 0));
     }
   }, [selectedOrder?.id]);
+
+  const filteredOrders = orders.filter((o) => {
+    if (!orderSearchQuery) return true;
+    const q = orderSearchQuery.toLowerCase();
+    const orderNum = (o.orderNumber || "").toLowerCase();
+    const name = (o.customerName || "").toLowerCase();
+    const phone = (o.customerPhone || "").toLowerCase();
+    return orderNum.includes(q) || name.includes(q) || phone.includes(q);
+  });
 
   // Coupon Tab states
   const [coupons, setCoupons] = useState<any[]>([]);
@@ -247,12 +260,14 @@ export default function AdminDashboard() {
     }
   };
 
-  const loadOrders = async () => {
+  const loadOrders = async (days?: string, status?: string) => {
     setOrderLoading(true);
     try {
+      const activeDays = days !== undefined ? days : orderDaysFilter;
+      const activeStatus = status !== undefined ? status : orderStatusFilter;
       const params = new URLSearchParams();
-      if (orderStatusFilter) params.append("status", orderStatusFilter);
-      if (orderDaysFilter) params.append("days", orderDaysFilter);
+      if (activeStatus) params.append("status", activeStatus);
+      if (activeDays) params.append("days", activeDays);
       const url = `/api/orders?${params.toString()}`;
       const res = await fetch(url);
       const data = await res.json();
@@ -1119,199 +1134,378 @@ export default function AdminDashboard() {
           <AnalyticsDashboard onOpenModerators={() => setActiveTab("MODERATORS")} />
         )}
 
-        {/* ================================== TAB 1: ORDERS LISTINGS ================================== */}
+        {/* ================================== TAB 1: ORDERS LISTINGS (MODERATOR STYLE) ================================== */}
         {activeTab === "ORDERS" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            
-            {/* Orders Table */}
-            <div className="lg:col-span-7 bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-900 rounded-3xl p-6 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-extrabold text-zinc-805 dark:text-zinc-200">Customer Orders</h2>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-brand-orange border border-orange-200">
-                      {orderDaysFilter === "all" ? "সকল অর্ডার" : `বিগত ${orderDaysFilter} দিন`}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-zinc-400 font-medium mt-0.5">
-                    {orderDaysFilter === "all"
-                      ? `ডাটাবেজে সংরক্ষিত সর্বমোট ${orders.length}টি অর্ডার দেখাচ্ছে`
-                      : `বিগত ${orderDaysFilter} দিনের ${orders.length}টি সক্রিয় অর্ডার (ডাটাবেজে সংরক্ষিত মোট ${totalOrdersInDb || orders.length}টি)`}
-                  </p>
+          <div className="space-y-4 animate-in fade-in">
+            {/* Top Bar: Title & Timeframe Selector */}
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base font-extrabold text-zinc-900 dark:text-white">Customer Orders & Fulfillment</h2>
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-brand-orange border border-orange-200">
+                    {orderDaysFilter === "all" ? "সকল অর্ডার" : `বিগত ${orderDaysFilter} দিন`}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-500 font-medium mt-0.5">
+                  {orderDaysFilter === "all"
+                    ? `ডাটাবেজে সংরক্ষিত সর্বমোট ${orders.length}টি অর্ডার দেখাচ্ছে`
+                    : `বিগত ${orderDaysFilter} দিনের ${orders.length}টি সক্রিয় অর্ডার (ডাটাবেজে সংরক্ষিত মোট ${totalOrdersInDb || orders.length}টি)`}
+                </p>
+              </div>
+
+              {/* Timeframe Pills */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { value: "4", label: "বিগত ৪ দিন" },
+                  { value: "7", label: "বিগত ৭ দিন" },
+                  { value: "15", label: "বিগত ১৫ দিন" },
+                  { value: "30", label: "বিগত ৩০ দিন" },
+                  { value: "all", label: "সকল অর্ডার" },
+                ].map((tf) => (
+                  <button
+                    key={tf.value}
+                    type="button"
+                    onClick={() => {
+                      setOrderDaysFilter(tf.value);
+                      loadOrders(tf.value);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      orderDaysFilter === tf.value
+                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-sm"
+                        : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+                    }`}
+                  >
+                    {tf.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Filter Bar: Search + Live Phone Courier Fraud Check + Status Tabs */}
+            <div className="bg-white dark:bg-zinc-900 p-4 rounded-3xl shadow-xs border border-zinc-100 dark:border-zinc-800 flex flex-col xl:flex-row gap-3 items-center justify-between">
+              <div className="flex flex-col sm:flex-row gap-2.5 w-full xl:w-auto items-center">
+                {/* Search Bar */}
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="text"
+                    placeholder="অর্ডার নং / কাস্টমার নাম / ফোন..."
+                    value={orderSearchQuery}
+                    onChange={(e) => setOrderSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs sm:text-sm text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-brand-orange"
+                  />
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
-                  {/* Timeframe Dropdown (Default: Last 4 Days) */}
-                  <select
-                    value={orderDaysFilter}
-                    onChange={(e) => setOrderDaysFilter(e.target.value)}
-                    className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[10px] font-bold rounded-xl p-1.5 outline-none text-zinc-700 dark:text-zinc-200"
-                    title="কয় দিনের অর্ডার দেখতে চান নির্বাচন করুন"
-                  >
-                    <option value="4">বিগত ৪ দিন (Last 4 Days)</option>
-                    <option value="7">বিগত ৭ দিন (Last 7 Days)</option>
-                    <option value="15">বিগত ১৫ দিন (Last 15 Days)</option>
-                    <option value="30">বিগত ৩০ দিন (Last 30 Days)</option>
-                    <option value="all">ডাটাবেজের সকল অর্ডার (All in DB)</option>
-                  </select>
-
-                  {/* Phone Fraud Checker Input */}
-                  <div className="flex items-center gap-1.5 flex-1 sm:flex-initial bg-zinc-50 dark:bg-zinc-950 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800">
-                    <ShieldCheck size={14} className="text-emerald-600 ml-1.5" />
-                    <input
-                      type="text"
-                      placeholder="কুরিয়ার হিস্ট্রি চেক (01X...)"
-                      value={courierSearchPhone}
-                      onChange={(e) => setCourierSearchPhone(e.target.value)}
-                      className="bg-transparent text-[11px] font-bold px-1.5 py-0.5 outline-none w-32 sm:w-40 text-zinc-800 dark:text-zinc-200"
-                    />
-                    <button
-                      onClick={() => {
+                {/* Live Phone Courier Fraud / History Check */}
+                <div className="flex items-center gap-1.5 w-full sm:w-auto bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl px-2.5 py-1">
+                  <ShieldCheck size={16} className="text-emerald-600 shrink-0" />
+                  <input
+                    type="text"
+                    placeholder="ফোন দিয়ে কুরিয়ার হিস্ট্রি চেক..."
+                    value={courierSearchPhone}
+                    onChange={(e) => setCourierSearchPhone(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
                         const clean = courierSearchPhone.replace(/\D/g, "");
                         if (clean.length >= 11) {
                           setActiveCourierModalPhone(clean);
                         } else {
                           alert("অনুগ্রহ করে ১১ ডিজিটের মোবাইল নম্বর দিন");
                         }
-                      }}
-                      className="bg-brand-orange hover:bg-orange-600 text-white text-[10px] font-bold px-2 py-1 rounded-lg transition cursor-pointer"
-                    >
-                      চেক
-                    </button>
-                  </div>
-
-                  {/* Order Status Filter */}
-                  <select
-                    value={orderStatusFilter}
-                    onChange={(e) => setOrderStatusFilter(e.target.value)}
-                    className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[10px] font-bold rounded-xl p-1.5 outline-none text-zinc-600 dark:text-zinc-300"
-                  >
-                    <option value="">All Statuses</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="PROCESSING">Processing</option>
-                    <option value="SHIPPED">Shipped</option>
-                    <option value="DELIVERED">Delivered</option>
-                    <option value="CANCELLED">Cancelled</option>
-                  </select>
-
+                      }
+                    }}
+                    className="text-xs bg-transparent focus:outline-none w-44 sm:w-52 font-mono py-1 text-zinc-800 dark:text-zinc-200"
+                  />
                   <button
-                    onClick={loadOrders}
-                    className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 rounded-xl transition cursor-pointer"
-                    title="রিফ্রেশ"
+                    type="button"
+                    onClick={() => {
+                      const clean = courierSearchPhone.replace(/\D/g, "");
+                      if (clean.length >= 11) {
+                        setActiveCourierModalPhone(clean);
+                      } else {
+                        alert("অনুগ্রহ করে ১১ ডিজিটের মোবাইল নম্বর দিন");
+                      }
+                    }}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
                   >
-                    <RefreshCw size={14} className={orderLoading ? "animate-spin" : ""} />
+                    যাচাই
                   </button>
                 </div>
               </div>
 
+              {/* Status Tabs */}
+              <div className="flex flex-wrap items-center gap-1.5 w-full xl:w-auto">
+                <span className="text-xs font-semibold text-zinc-500 mr-1 flex items-center gap-1">
+                  <Filter className="w-3.5 h-3.5" /> স্ট্যাটাস:
+                </span>
+                {[
+                  { id: "", label: "সব" },
+                  { id: "PENDING", label: "পেন্ডিং" },
+                  { id: "PROCESSING", label: "প্রসেসিং" },
+                  { id: "SHIPPED", label: "শিপড" },
+                  { id: "DELIVERED", label: "ডেলিভারড" },
+                  { id: "CANCELLED", label: "বাতিল" },
+                ].map((st) => (
+                  <button
+                    key={st.id}
+                    onClick={() => {
+                      setOrderStatusFilter(st.id);
+                      loadOrders(orderDaysFilter, st.id);
+                    }}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      orderStatusFilter === st.id
+                        ? "bg-brand-orange text-white shadow-sm shadow-brand-orange/20"
+                        : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+
+                <button
+                  onClick={() => loadOrders()}
+                  className="p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 rounded-xl transition cursor-pointer ml-1"
+                  title="রিফ্রেশ"
+                >
+                  <RefreshCw size={14} className={orderLoading ? "animate-spin" : ""} />
+                </button>
+              </div>
+            </div>
+
+            {/* Full Width Modern Orders Table */}
+            <div className="bg-white dark:bg-zinc-900 rounded-3xl shadow-xs border border-zinc-100 dark:border-zinc-800 overflow-hidden">
               {orderLoading ? (
-                <div className="py-20 text-center text-xs text-zinc-400 font-bold animate-pulse">Loading orders...</div>
-              ) : orders.length === 0 ? (
-                <div className="py-20 text-center text-xs text-zinc-400 font-medium border border-dashed border-zinc-100 dark:border-zinc-900 rounded-2xl">
-                  No orders found matching the filter.
+                <div className="py-20 text-center text-xs text-zinc-400 font-bold animate-pulse flex flex-col items-center gap-2">
+                  <RefreshCw size={24} className="animate-spin text-brand-orange" />
+                  <span>অর্ডার লোড হচ্ছে...</span>
+                </div>
+              ) : filteredOrders.length === 0 ? (
+                <div className="py-20 text-center text-xs text-zinc-400 font-medium">
+                  কোনো অর্ডার খুঁজে পাওয়া যায়নি।
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs font-semibold text-zinc-600 dark:text-zinc-300 border-collapse min-w-[650px]">
+                  <table className="w-full text-left border-collapse min-w-[900px]">
                     <thead>
-                      <tr className="border-b border-zinc-100 dark:border-zinc-900 text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
-                        <th className="pb-3 pr-2">Order Info</th>
-                        <th className="pb-3 pr-2">Customer</th>
-                        <th className="pb-3 pr-2">Total</th>
-                        <th className="pb-3 pr-2">Delivery Status</th>
-                        <th className="pb-3 pr-2 text-right">Actions</th>
+                      <tr className="bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-100 dark:border-zinc-800 text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
+                        <th className="py-3.5 px-4">অর্ডার নং</th>
+                        <th className="py-3.5 px-4">কাস্টমার তথ্য</th>
+                        <th className="py-3.5 px-4">ডেলিভারি ঠিকানা</th>
+                        <th className="py-3.5 px-4">মোট টাকা</th>
+                        <th className="py-3.5 px-4">স্ট্যাটাস পরিবর্তন</th>
+                        <th className="py-3.5 px-4">মডারেটর</th>
+                        <th className="py-3.5 px-4 text-right">অ্যাকশন</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-900">
-                      {orders.map((o) => (
-                        <tr key={o.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 transition">
-                          <td className="py-3 max-w-[200px]">
-                            <p className="font-bold text-zinc-808 dark:text-zinc-200">{o.orderNumber}</p>
-                            <div className="mt-1 space-y-0.5">
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs sm:text-sm">
+                      {filteredOrders.map((o: any) => (
+                        <tr key={o.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 transition">
+                          {/* Order Info */}
+                          <td className="py-3.5 px-4 font-mono font-semibold text-zinc-900 dark:text-white">
+                            <div>#{o.orderNumber}</div>
+                            <span className="text-[10px] text-zinc-400 font-sans font-normal block">
+                              {new Date(o.createdAt).toLocaleDateString("bn-BD", {
+                                day: "numeric",
+                                month: "short",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                            {/* Products preview */}
+                            <div className="mt-1 space-y-0.5 max-w-[200px]">
                               {o.items?.map((item: any, idx: number) => (
                                 <div key={idx} className="flex items-center gap-1.5" title={`${item.productName} ${item.variantName ? `(${item.variantName})` : ''} (x${item.quantity})`}>
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={item.product?.images?.[0]?.imageUrl || "https://placehold.co/100x100?text=No+Image"} alt="" className="w-5 h-5 rounded object-cover shrink-0" />
+                                  <img src={item.product?.images?.[0]?.imageUrl || "https://placehold.co/100x100?text=No+Image"} alt="" className="w-4 h-4 rounded object-cover shrink-0" />
                                   <p className="text-[10px] text-zinc-500 truncate">
-                                    {item.productName} {item.variantName && <span className="text-zinc-400">({item.variantName})</span>} {item.product?.sku && <span className="text-brand-orange font-black">[{item.product.sku}]</span>} <span className="font-medium text-zinc-600 dark:text-zinc-400">x{item.quantity}</span>
+                                    {item.productName} {item.variantName && <span className="text-zinc-400">({item.variantName})</span>} <span className="font-bold text-zinc-700 dark:text-zinc-300">x{item.quantity}</span>
                                   </p>
                                 </div>
                               ))}
                             </div>
                           </td>
-                          <td className="py-3 max-w-[140px]">
-                            <p className="font-bold text-zinc-805 dark:text-zinc-200 truncate">{o.customerName}</p>
-                            <p className="text-[10px] text-zinc-400 font-medium">{o.customerPhone}</p>
+
+                          {/* Customer Info */}
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-zinc-900 dark:text-white">{o.customerName}</div>
+                            <div className="text-xs text-zinc-500 font-mono">{o.customerPhone}</div>
                             <button
                               type="button"
                               onClick={() => setActiveCourierModalPhone(o.customerPhone)}
-                              className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 px-2 py-0.5 rounded-md border border-emerald-200/70 dark:border-emerald-800 mt-1 transition"
-                              title="কুরিয়ার পার্সেল ডেলিভারি ও রিটার্ন রেকর্ড"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-800 mt-1 transition cursor-pointer"
+                              title="কাস্টমারের কুরিয়ার পার্সেল ডেলিভারি ও রিটার্ন রেকর্ড দেখুন"
                             >
-                              <ShieldCheck size={10} className="text-emerald-600" />
+                              <ShieldCheck size={11} className="text-emerald-600" />
                               <span>কুরিয়ার রেকর্ড</span>
                             </button>
                           </td>
-                          <td className="py-3">
-                            <p className="font-extrabold text-zinc-905 dark:text-white">{o.totalAmount} TK</p>
-                            {o.payment?.paymentMethod !== "COD" && (
-                              <div className="mt-1 text-[9px] text-zinc-500 font-medium">
-                                <p>Txn: <span className="font-bold text-zinc-700 dark:text-zinc-300">{o.payment?.transactionId || "N/A"}</span></p>
-                                <p>Last 3: <span className="font-bold text-zinc-700 dark:text-zinc-300">{o.payment?.lastThreeDigits || "N/A"}</span></p>
+
+                          {/* Delivery Address */}
+                          <td className="py-3.5 px-4 max-w-xs text-xs text-zinc-600 dark:text-zinc-400">
+                            <div className="truncate">{o.deliveryAddress}</div>
+                            <span className="inline-block mt-0.5 text-[10px] font-semibold text-zinc-400">
+                              {o.deliveryZone === "INSIDE_DHAKA" ? "ঢাকার ভেতরে (৭০ ৳)" : "ঢাকার বাইরে (১৫০ ৳)"}
+                            </span>
+                          </td>
+
+                          {/* Total Amount */}
+                          <td className="py-3.5 px-4">
+                            <div className="font-black text-zinc-900 dark:text-white">{Number(o.totalAmount || 0).toLocaleString()} ৳</div>
+                            <div className="mt-0.5">
+                              <span className={`inline-block px-2 py-0.5 rounded-md text-[9px] font-bold ${
+                                o.paymentStatus === "PAID"
+                                  ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20"
+                                  : "bg-amber-50 text-amber-700 dark:bg-amber-950/20"
+                              }`}>
+                                {o.payment?.paymentMethod || "COD"} • {o.paymentStatus || "PENDING"}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Status Selector with Verification Modal */}
+                          <td className="py-3.5 px-4">
+                            {o.orderStatus === "PENDING" || o.orderStatus === "PROCESSING" ? (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <select
+                                  value={o.orderStatus}
+                                  disabled={statusUpdateLoading}
+                                  onChange={(e) => {
+                                    if (e.target.value === "PROCESSING" && o.orderStatus === "PENDING") {
+                                      setVerifyingOrder(o);
+                                    } else {
+                                      handleUpdateOrder(o.id, { orderStatus: e.target.value });
+                                    }
+                                  }}
+                                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border focus:outline-none transition-colors ${
+                                    o.orderStatus === "PROCESSING"
+                                      ? "bg-blue-50 border-blue-300 text-blue-800"
+                                      : "bg-amber-50 border-amber-300 text-amber-800"
+                                  }`}
+                                >
+                                  <option value="PENDING">পেন্ডিং (PENDING)</option>
+                                  <option value="PROCESSING">কনফার্ম ও প্রসেসিং (PROCESSING)</option>
+                                  <option value="CANCELLED">✕ বাতিল করুন (CANCEL)</option>
+                                </select>
+
+                                {o.orderStatus === "PENDING" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setVerifyingOrder(o)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg transition shadow-xs cursor-pointer shrink-0"
+                                    title="কুরিয়ার হিস্ট্রি ও সেফটি চেক করে অর্ডার অনুমোদন করুন"
+                                  >
+                                    <ShieldCheck size={12} />
+                                    <span>অ্যাপ্রুভ</span>
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex flex-col gap-0.5">
+                                <span
+                                  className={`inline-block text-xs font-bold px-2.5 py-1 rounded-lg border text-center ${
+                                    o.orderStatus === "DELIVERED"
+                                      ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                                      : o.orderStatus === "CANCELLED"
+                                      ? "bg-rose-50 border-rose-300 text-rose-800"
+                                      : o.orderStatus === "SHIPPED"
+                                      ? "bg-indigo-50 border-indigo-300 text-indigo-800"
+                                      : "bg-slate-50 border-slate-300 text-slate-800"
+                                  }`}
+                                >
+                                  {o.orderStatus === "SHIPPED"
+                                    ? "শিপড (Steadfast)"
+                                    : o.orderStatus === "DELIVERED"
+                                    ? "ডেলিভারড (স্বয়ংক্রিয়)"
+                                    : o.orderStatus === "CANCELLED"
+                                    ? "বাতিল"
+                                    : o.orderStatus}
+                                </span>
+                                {(o.orderStatus === "SHIPPED" || o.orderStatus === "DELIVERED") && (
+                                  <span className="text-[9px] text-zinc-400 font-medium text-center">
+                                    Steadfast অটো-ট্র্যাক
+                                  </span>
+                                )}
                               </div>
                             )}
                           </td>
-                          <td className="py-3">
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black ${
-                              o.orderStatus === "DELIVERED"
-                                ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/20"
-                                : o.orderStatus === "CANCELLED"
-                                ? "bg-rose-50 text-rose-600 dark:bg-rose-950/20"
-                                : "bg-orange-50 text-brand-orange dark:bg-orange-950/20"
-                            }`}>
-                              {o.orderStatus}
-                            </span>
-                          </td>
-                          <td className="py-3 text-right space-x-1 whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedInvoiceOrder(o)}
-                              className="inline-flex items-center gap-1 bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/30 dark:hover:bg-orange-900/40 text-brand-orange p-1.5 px-2.5 rounded-lg text-[10px] font-bold border border-orange-200/60 dark:border-orange-800/50 transition cursor-pointer"
-                              title="ক্যাশ মেমো প্রিন্ট ও PDF ডাউনলোড"
-                            >
-                              <Printer size={12} />
-                              <span>মেমো</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSendMemoEmail(o)}
-                              disabled={sendingMemoEmail}
-                              className="inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 p-1.5 px-2.5 rounded-lg text-[10px] font-bold border border-blue-200/60 dark:border-blue-800/50 transition cursor-pointer disabled:opacity-50"
-                              title="কাস্টমার ও এডমিনকে ক্যাশ মেমো ইমেইল পাঠান"
-                            >
-                              <Mail size={12} />
-                              <span>ইমেইল</span>
-                            </button>
-                            <button
-                              onClick={() => {
-                                setSelectedOrder(o);
-                                setStatusNotes("");
-                              }}
-                              className="inline-flex items-center gap-1 bg-brand-dark hover:bg-zinc-800 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-white p-1.5 px-3 rounded-lg text-[10px] font-bold transition"
-                            >
-                              <Eye size={12} />
-                              <span>Manage</span>
-                            </button>
-                            {isAdmin && (
-                              <button
-                                onClick={() => handleDeleteOrder(o.id)}
-                                className="inline-flex items-center gap-0.5 bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 px-3 rounded-lg text-[10px] font-bold transition"
-                                title="Delete Order"
-                              >
-                                <Trash2 size={12} />
-                                <span>Delete</span>
-                              </button>
+
+                          {/* Moderator Tag */}
+                          <td className="py-3.5 px-4">
+                            {o.moderator ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
+                                {o.moderator.name || o.moderator.username}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-zinc-400 italic">অ্যাসাইন নেই</span>
                             )}
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              {/* Steadfast Button */}
+                              {(o.orderStatus === "PENDING" || o.orderStatus === "PROCESSING") && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSendToSteadfast(o.id)}
+                                  disabled={sendingToSteadfast}
+                                  title="স্টেডফাস্ট কুরিয়ারে পাঠান"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#1da086] hover:bg-[#16856f] text-white text-xs font-bold rounded-lg transition shadow-xs cursor-pointer disabled:opacity-50"
+                                >
+                                  <Truck size={12} />
+                                  <span>Steadfast</span>
+                                </button>
+                              )}
+
+                              {/* Cash Memo Modal */}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedInvoiceOrder(o)}
+                                className="inline-flex items-center gap-1 bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/30 text-brand-orange p-1.5 px-2.5 rounded-lg text-xs font-bold border border-orange-200/60 transition cursor-pointer"
+                                title="ক্যাশ মেমো প্রিন্ট ও PDF ডাউনলোড"
+                              >
+                                <Printer size={12} />
+                                <span>মেমো</span>
+                              </button>
+
+                              {/* Email Memo */}
+                              <button
+                                type="button"
+                                onClick={() => handleSendMemoEmail(o)}
+                                disabled={sendingMemoEmail}
+                                className="inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 p-1.5 px-2.5 rounded-lg text-xs font-bold border border-blue-200/60 transition cursor-pointer disabled:opacity-50"
+                                title="কাস্টমার ও এডমিনকে ক্যাশ মেমো ইমেইল পাঠান"
+                              >
+                                <Mail size={12} />
+                                <span>ইমেইল</span>
+                              </button>
+
+                              {/* Manage Button (Opens Order Manager Modal) */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedOrder(o);
+                                  setStatusNotes("");
+                                }}
+                                className="inline-flex items-center gap-1 bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-white p-1.5 px-2.5 rounded-lg text-xs font-bold transition cursor-pointer"
+                                title="অর্ডার বিস্তারিত ও ডিসকাউন্ট ম্যানেজ করুন"
+                              >
+                                <Eye size={12} />
+                                <span>ম্যানেজ</span>
+                              </button>
+
+                              {/* Delete Order */}
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteOrder(o.id)}
+                                  className="inline-flex items-center gap-0.5 bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer"
+                                  title="অর্ডারটি স্থায়ীভাবে মুছে ফেলুন"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1321,38 +1515,49 @@ export default function AdminDashboard() {
               )}
             </div>
 
-            {/* Selected Order details */}
-            <div className="lg:col-span-5 bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-900 rounded-3xl p-6 shadow-xs space-y-6">
-              <h2 className="text-sm font-extrabold text-zinc-805 dark:text-zinc-200 border-b border-zinc-100 dark:border-zinc-900 pb-3">
-                Order Manager
-              </h2>
+            {/* ========================================================================= */}
+            {/* ORDER MANAGER MODAL (DETAILED AUDIT, DISCOUNT, ACTIONS)                   */}
+            {/* ========================================================================= */}
+            {selectedOrder && (
+              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in overflow-y-auto">
+                <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-5 my-auto">
+                  <div className="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-3">
+                    <div className="flex items-center gap-2">
+                      <ClipboardList size={22} className="text-brand-orange" />
+                      <div>
+                        <h3 className="text-base font-extrabold text-zinc-900 dark:text-white">
+                          Order Manager (#{selectedOrder.orderNumber})
+                        </h3>
+                        <p className="text-xs text-zinc-500 font-medium">
+                          তারিখ: {new Date(selectedOrder.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setSelectedOrder(null)}
+                      className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white p-1 font-bold text-sm cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
 
-              {!selectedOrder ? (
-                <div className="py-20 text-center text-xs text-zinc-400 font-medium flex flex-col items-center gap-2">
-                  <ClipboardList size={24} />
-                  <span>Select an order from the list to view its details and perform actions.</span>
-                </div>
-              ) : (
-                <div className="space-y-6 text-xs font-bold">
-                  
-                  {/* Summary */}
-                  <div className="bg-zinc-50 dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-900 space-y-2">
+                  {/* Order Brief Summary */}
+                  <div className="bg-zinc-50 dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-900 space-y-2 text-xs">
                     <div className="flex justify-between items-center">
-                      <span className="font-extrabold text-zinc-905 dark:text-white">Order: {selectedOrder.orderNumber}</span>
+                      <span className="font-extrabold text-zinc-900 dark:text-white">
+                        গ্রাহক: {selectedOrder.customerName} ({selectedOrder.customerPhone})
+                      </span>
                       <a
                         href={`/order/${selectedOrder.id}`}
                         target="_blank"
-                        className="text-[10px] text-brand-orange hover:underline font-bold"
+                        className="text-xs text-brand-orange hover:underline font-bold"
                         rel="noreferrer"
                       >
-                        Public Track Page
+                        পাবলিক ট্র্যাক পেজ ↗
                       </a>
                     </div>
-                    <div className="text-[10px] text-zinc-500 space-y-1 font-semibold">
-                      <p><strong>Date:</strong> {new Date(selectedOrder.createdAt).toLocaleString()}</p>
-                      <p><strong>Customer:</strong> {selectedOrder.customerName} ({selectedOrder.customerPhone})</p>
-                      <p><strong>Zone:</strong> {selectedOrder.deliveryZone}</p>
-                      <p><strong>Address:</strong> {selectedOrder.deliveryAddress}</p>
+                    <div className="text-zinc-500 space-y-1">
+                      <p><strong>ঠিকানা:</strong> {selectedOrder.deliveryAddress} ({selectedOrder.deliveryZone})</p>
                       {selectedOrder.trackingHistory?.find((t: any) => t.status === "NOTE") && (
                         <div className="mt-2 p-2 bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-500 rounded border border-amber-200 dark:border-amber-900/50">
                           <strong>Order Notes:</strong> {selectedOrder.trackingHistory.find((t: any) => t.status === "NOTE").notes.replace("Customer Note: ", "")}
@@ -1360,169 +1565,54 @@ export default function AdminDashboard() {
                       )}
                     </div>
 
-                    {/* Invoice Memo Action */}
-                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {/* Print & Email Buttons */}
+                    <div className="mt-2.5 grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setSelectedInvoiceOrder(selectedOrder)}
-                        className="flex items-center justify-center gap-2 bg-brand-orange hover:bg-brand-orange/90 active:scale-[0.99] text-white py-2.5 px-3 rounded-xl text-xs font-bold transition shadow-md shadow-brand-orange/20 cursor-pointer"
+                        className="flex items-center justify-center gap-2 bg-brand-orange hover:bg-brand-orange/90 text-white py-2 px-3 rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
                       >
-                        <Printer size={14} />
+                        <Printer size={13} />
                         <span>প্রিন্ট ও PDF মেমো</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleSendMemoEmail(selectedOrder)}
                         disabled={sendingMemoEmail}
-                        className="flex items-center justify-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-800 dark:text-zinc-200 py-2.5 px-3 rounded-xl text-xs font-bold transition border border-zinc-200 dark:border-zinc-700 cursor-pointer disabled:opacity-50"
-                        title="কাস্টমার বা অন্য যেকোনো ইমেইলে অফিশিয়াল ক্যাশ মেমো পাঠান"
+                        className="flex items-center justify-center gap-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 py-2 px-3 rounded-xl text-xs font-bold transition border border-zinc-200 dark:border-zinc-700 cursor-pointer disabled:opacity-50"
                       >
-                        <Mail size={14} className="text-brand-orange" />
-                        <span>{sendingMemoEmail ? "পাঠানো হচ্ছে..." : "ইমেইলে মেমো পাঠান"}</span>
+                        <Mail size={13} className="text-brand-orange" />
+                        <span>{sendingMemoEmail ? "পাঠানো হচ্ছে..." : "ইমেইল মেমো পাঠান"}</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Live Courier Fraud & Delivery Record Widget */}
+                  {/* Courier Fraud & Trust Check */}
                   <div className="space-y-1.5">
                     <CourierCheckWidget phone={selectedOrder.customerPhone} />
                   </div>
 
-                  {/* Payment Verification */}
-                  <div className="space-y-3">
-                    <h3 className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">Payment Verification</h3>
-                    
-                    <div className="bg-zinc-50 dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-900 space-y-3">
-                      <div className="flex justify-between text-[11px] font-bold">
-                        <span>Method: {selectedOrder.payment?.paymentMethod}</span>
-                        <span className={`font-black ${selectedOrder.paymentStatus === "PAID" ? "text-emerald-500" : "text-amber-500"}`}>
-                          Status: {selectedOrder.paymentStatus}
-                        </span>
-                      </div>
-                      
-                      {selectedOrder.payment?.paymentMethod !== "COD" && (
-                        <div className="text-[10px] bg-white dark:bg-zinc-900 p-2.5 rounded-xl border border-zinc-100 dark:border-zinc-900 space-y-1 font-medium">
-                          {selectedOrder.payment?.transactionId && <p><strong>Txn ID:</strong> {selectedOrder.payment.transactionId}</p>}
-                          {selectedOrder.payment?.lastThreeDigits && <p><strong>Last 3 digits:</strong> {selectedOrder.payment.lastThreeDigits}</p>}
-                        </div>
-                      )}
-
-                      {/* Payment verify CTA */}
-                      {selectedOrder.paymentStatus !== "PAID" && (
-                        <button
-                          onClick={() => handleUpdateOrder(selectedOrder.id, { paymentStatus: "PAID" })}
-                          disabled={statusUpdateLoading}
-                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-xl text-[10px] font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/10"
-                        >
-                          <CheckCircle size={12} />
-                          <span>Verify Payment & Approve</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Clean Order Actions for Moderator & Admin */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">
-                        অর্ডার ও কুরিয়ার অ্যাকশন
-                      </h3>
-                      <span className="text-[10px] font-bold text-zinc-500">
-                        বর্তমান স্ট্যাটাস: <strong className="text-brand-orange">{selectedOrder.orderStatus}</strong>
-                      </span>
-                    </div>
-                    
-                    <div className="space-y-2.5">
-                      {/* 1. Primary Steadfast Dispatch Button */}
-                      <button
-                        type="button"
-                        onClick={() => handleSendToSteadfast(selectedOrder.id)}
-                        disabled={sendingToSteadfast || selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED"}
-                        className="w-full bg-[#1da086] hover:bg-[#16856f] text-white p-3 rounded-xl text-sm font-black transition shadow-md shadow-[#1da086]/25 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-                      >
-                        {sendingToSteadfast ? (
-                          <>
-                            <RefreshCw size={16} className="animate-spin" />
-                            <span>স্টেডফাস্টে পাঠানো হচ্ছে...</span>
-                          </>
-                        ) : selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED" ? (
-                          <>
-                            <CheckCircle size={16} />
-                            <span>ইতিমধ্যে স্টেডফাস্টে পাঠানো হয়েছে ({selectedOrder.orderStatus})</span>
-                          </>
-                        ) : (
-                          <>
-                            <Truck size={16} />
-                            <span>📦 Send to Steadfast (স্টেডফাস্টে পাঠান)</span>
-                          </>
-                        )}
-                      </button>
-
-                      {/* 2. Order Confirmation / Status Action */}
-                      <div className="grid grid-cols-2 gap-2">
-                        {selectedOrder.orderStatus === "PENDING" && (
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "PROCESSING" })}
-                            disabled={statusUpdateLoading}
-                            className="bg-orange-50 hover:bg-orange-100 text-brand-orange border border-orange-200 p-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
-                          >
-                            <CheckCircle size={13} />
-                            <span>কনফার্ম ও প্রসেস</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "CANCELLED" })}
-                          disabled={statusUpdateLoading || selectedOrder.orderStatus === "CANCELLED"}
-                          className={`bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                            selectedOrder.orderStatus === "PENDING" ? "" : "col-span-2"
-                          }`}
-                        >
-                          <span>✕ অর্ডার বাতিল করুন (Cancel)</span>
-                        </button>
-                      </div>
-
-                      {/* 3. Automatic Status Info Note */}
-                      <div className="p-3 bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-2.5">
-                        <CheckCircle size={16} className="text-emerald-600 shrink-0" />
-                        <span>স্টেডফাস্টে পাঠানোর পর <strong>Out for Delivery</strong> এবং <strong>Delivered</strong> স্ট্যাটাস স্বয়ংক্রিয়ভাবে আপডেট হবে। ম্যানুয়াল পরিবর্তনের প্রয়োজন নেই।</span>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-zinc-400 mb-1.5 uppercase">Audit Notes (ঐচ্ছিক)</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. কাস্টমারকে কল দিয়ে অর্ডার কনফার্ম করা হয়েছে"
-                          value={statusNotes}
-                          onChange={(e) => setStatusNotes(e.target.value)}
-                          className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 text-xs font-semibold outline-none focus:border-brand-orange transition"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
                   {/* Items list */}
-                  <div className="space-y-2 pt-3 border-t border-zinc-100 dark:border-zinc-900">
-                    <p className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">Ordered items</p>
-                    <div className="space-y-1.5 font-medium text-zinc-550">
-                      {selectedOrder.items.map((item: any) => (
-                        <div key={item.id} className="flex justify-between items-center text-[10px]">
-                          <span className="truncate max-w-[180px]">{item.productName} ({item.variantName})</span>
-                          <span>{item.quantity} x {item.unitPrice} TK</span>
+                  <div className="space-y-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                    <p className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">অর্ডারকৃত পণ্য তালিকা</p>
+                    <div className="space-y-1.5 font-medium text-xs">
+                      {selectedOrder.items?.map((item: any) => (
+                        <div key={item.id} className="flex justify-between items-center text-xs">
+                          <span className="truncate max-w-[280px] font-bold text-zinc-800 dark:text-zinc-200">
+                            {item.productName} ({item.variantName || "Standard"})
+                          </span>
+                          <span className="font-mono text-zinc-600 dark:text-zinc-400">
+                            {item.quantity} x {Number(item.unitPrice).toLocaleString()} = {Number(item.totalPrice || item.quantity * item.unitPrice).toLocaleString()} ৳
+                          </span>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  {/* Financial Breakdown & Customer Special Discount */}
-                  <div className="bg-zinc-50 dark:bg-zinc-950 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-900 space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">হিসাব ও ছাড় (Discount)</span>
-                    </div>
+                  {/* Financial Breakdown & Special Bargaining Discount Box */}
+                  <div className="bg-zinc-50 dark:bg-zinc-950 p-4 rounded-2xl border border-zinc-100 dark:border-zinc-900 space-y-3">
+                    <span className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">হিসাব ও বিশেষ ছাড় (Discount)</span>
 
-                    {/* Direct Text Box for Discount (Always Visible) */}
                     <div className="p-3 bg-orange-50/80 dark:bg-orange-950/20 rounded-xl border border-orange-200/60 dark:border-orange-900/40 space-y-2">
                       <label className="block text-[11px] font-bold text-orange-900 dark:text-orange-200">
                         বিশেষ ছাড় / ডিসকাউন্ট (টাকা):
@@ -1543,13 +1633,13 @@ export default function AdminDashboard() {
                           type="button"
                           onClick={() => handleApplyCustomDiscount(selectedOrder.id)}
                           disabled={updatingDiscount}
-                          className="bg-brand-orange hover:bg-brand-orange/90 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition disabled:opacity-50 cursor-pointer shadow-sm"
+                          className="bg-brand-orange hover:bg-brand-orange/90 text-white text-xs font-bold px-4 py-2 rounded-lg transition disabled:opacity-50 cursor-pointer shadow-sm"
                         >
                           {updatingDiscount ? "সেভ হচ্ছে..." : "সেভ করুন"}
                         </button>
                       </div>
                       <p className="text-[10px] text-zinc-500">
-                        * কাস্টমারের সাথে রফা করা ছাড়ের পরিমাণ লিখুন (ডিফল্ট 0)। ক্যাশ মেমো ও স্টেডফাস্ট COD-তে এই ছাড় স্বয়ংক্রিয়ভাবে বাদ যাবে।
+                        * কাস্টমারের সাথে রফা করা ছাড়ের পরিমাণ লিখুন (ডিফল্ট 0)। ক্যাশ মেমো ও স্টেডফাস্ট COD-তে এই ছাড় স্বয়ংক্রিয়ভাবে কার্যকর হবে।
                       </p>
                     </div>
 
@@ -1581,10 +1671,156 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                </div>
-              )}
-            </div>
+                  {/* Courier Actions (Steadfast / Pathao / Status / Notes) */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">কুরিয়ার ও ডেলিভারি অ্যাকশন</h4>
+                      <span className="text-xs font-bold text-zinc-500">
+                        বর্তমান স্ট্যাটাস: <strong className="text-brand-orange">{selectedOrder.orderStatus}</strong>
+                      </span>
+                    </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSendToSteadfast(selectedOrder.id)}
+                        disabled={sendingToSteadfast || selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED"}
+                        className="bg-[#1da086] hover:bg-[#16856f] text-white p-2.5 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Truck size={14} />
+                        <span>{sendingToSteadfast ? "পাঠানো হচ্ছে..." : "Steadfast এ পাঠান"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSendToPathao(selectedOrder.id)}
+                        disabled={sendingToPathao || selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED"}
+                        className="bg-red-600 hover:bg-red-700 text-white p-2.5 rounded-xl text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Truck size={14} />
+                        <span>{sendingToPathao ? "পাঠানো হচ্ছে..." : "Pathao এ পাঠান"}</span>
+                      </button>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-400 mb-1 uppercase">Audit Notes (ঐচ্ছিক)</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. কাস্টমারকে কল দিয়ে কনফার্ম করা হয়েছে"
+                        value={statusNotes}
+                        onChange={(e) => setStatusNotes(e.target.value)}
+                        className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2 text-xs font-semibold outline-none focus:border-brand-orange"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Close Button */}
+                  <div className="pt-2 flex justify-end border-t border-zinc-100 dark:border-zinc-800">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrder(null)}
+                      className="px-5 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-750 text-zinc-700 dark:text-zinc-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                    >
+                      বন্ধ করুন
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================================= */}
+            {/* ORDER APPROVAL & CUSTOMER SAFETY VERIFICATION MODAL                        */}
+            {/* ========================================================================= */}
+            {verifyingOrder && (
+              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in overflow-y-auto">
+                <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 my-auto">
+                  <div className="flex justify-between items-center border-b border-zinc-100 dark:border-zinc-800 pb-3">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck size={22} className="text-brand-orange" />
+                      <div>
+                        <h3 className="text-sm font-extrabold text-zinc-900 dark:text-white">
+                          অর্ডার অনুমোদন ও কুরিয়ার সেফটি ভেরিফিকেশন (#{verifyingOrder.orderNumber})
+                        </h3>
+                        <p className="text-[11px] text-zinc-500 font-medium">
+                          অর্ডার কনফার্ম করার আগে গ্রাহকের কুরিয়ার ডেলিভারি ও রিটার্ন রেকর্ড যাচাই করুন
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setVerifyingOrder(null)}
+                      className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white p-1 font-bold text-sm cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  {/* Customer & Order Brief */}
+                  <div className="bg-zinc-50 dark:bg-zinc-950 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-800 grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[10px] text-zinc-400 font-bold block uppercase">কাস্টমার:</span>
+                      <span className="font-extrabold text-zinc-800 dark:text-zinc-200">{verifyingOrder.customerName}</span>
+                      <span className="block text-zinc-500 font-mono mt-0.5">{verifyingOrder.customerPhone}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-zinc-400 font-bold block uppercase">মোট বিল:</span>
+                      <span className="text-sm font-black text-brand-orange">
+                        {Number(verifyingOrder.totalAmount || 0).toLocaleString()} ৳
+                      </span>
+                      <span className="block text-[11px] text-zinc-500 mt-0.5">
+                        {verifyingOrder.deliveryZone === "INSIDE_DHAKA" ? "ঢাকার ভিতরে" : "ঢাকার বাইরে"}
+                      </span>
+                    </div>
+                    <div className="col-span-2 text-zinc-600 dark:text-zinc-400 pt-1 border-t border-zinc-100 dark:border-zinc-800">
+                      <span className="text-[10px] text-zinc-400 font-bold block uppercase">ডেলিভারি ঠিকানা:</span>
+                      <span>{verifyingOrder.deliveryAddress}</span>
+                    </div>
+                  </div>
+
+                  {/* Live Courier Trust Widget */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1">
+                      <ShieldCheck size={13} className="text-emerald-600" />
+                      <span>গ্রাহকের কুরিয়ার ট্রাস্ট ও সেফটি রেকর্ড (Steadfast + Store):</span>
+                    </label>
+                    <CourierCheckWidget phone={verifyingOrder.customerPhone} />
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      onClick={() => setVerifyingOrder(null)}
+                      className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-xl text-xs font-bold transition cursor-pointer"
+                    >
+                      ফিরে যান
+                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          handleUpdateOrder(verifyingOrder.id, { orderStatus: "CANCELLED" });
+                          setVerifyingOrder(null);
+                        }}
+                        disabled={statusUpdateLoading}
+                        className="px-4 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 rounded-xl text-xs font-bold transition cursor-pointer border border-rose-200 dark:border-rose-800"
+                      >
+                        ✕ অর্ডার বাতিল করুন
+                      </button>
+                      <button
+                        onClick={() => {
+                          handleUpdateOrder(verifyingOrder.id, { orderStatus: "PROCESSING" });
+                          setVerifyingOrder(null);
+                        }}
+                        disabled={statusUpdateLoading}
+                        className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-md shadow-emerald-600/20 flex items-center gap-1.5"
+                      >
+                        <CheckCircle size={14} />
+                        <span>✓ অনুমোদন দিন (PROCESSING)</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
