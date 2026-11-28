@@ -130,21 +130,31 @@ function generateCashMemoEmailHtml(order: any, payload: NotificationPayload, tra
       const unitPrice = Number(item.unitPrice || item.variant?.priceOverride || 0);
       const qty = Number(item.quantity || 1);
       const total = Number(item.totalPrice || unitPrice * qty);
+
+      const rawName = String(item.productName || item.product?.name || "পণ্য").trim();
+      const parenMatch = rawName.match(/^(.*?)\s*(\([a-zA-Z0-9\s.,\-_&'"]+\))\s*$/);
+      const bnName = parenMatch ? parenMatch[1].trim() : rawName;
+      const enName = parenMatch ? parenMatch[2].trim() : null;
+
+      const nameHtml = enName
+        ? `<div style="font-size: 13.5px; font-weight: 700; color: #0f172a; font-family: 'Hind Siliguri', sans-serif;">${bnName}</div><div style="font-size: 11px; color: #64748b; font-family: 'Times New Roman', serif; margin-top: 2px;">${enName}</div>`
+        : `<div style="font-size: 13.5px; font-weight: 700; color: #0f172a; font-family: 'Hind Siliguri', sans-serif;">${bnName}</div>`;
+
       return `
         <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 10px 8px; font-size: 13px; color: #0f172a; font-weight: 600;">
-            ${item.productName || item.product?.name || "পণ্য"}
+          <td style="padding: 10px 8px; vertical-align: top;">
+            ${nameHtml}
           </td>
-          <td style="padding: 10px 8px; font-size: 12px; color: #64748b; text-align: center;">
+          <td style="padding: 10px 8px; font-size: 12px; color: #64748b; text-align: center; vertical-align: top;">
             ${item.variantName || item.variant?.variantName || "Standard"}
           </td>
-          <td style="padding: 10px 8px; font-size: 12px; color: #0f172a; font-weight: 700; text-align: center;">
+          <td style="padding: 10px 8px; font-size: 12px; color: #0f172a; font-weight: 700; text-align: center; vertical-align: top;">
             ${qty}
           </td>
-          <td style="padding: 10px 8px; font-size: 12px; color: #334155; text-align: right;">
+          <td style="padding: 10px 8px; font-size: 12px; color: #334155; text-align: right; vertical-align: top;">
             ৳${unitPrice.toLocaleString()}
           </td>
-          <td style="padding: 10px 8px; font-size: 13px; color: #0f172a; font-weight: 800; text-align: right;">
+          <td style="padding: 10px 8px; font-size: 13px; color: #0f172a; font-weight: 800; text-align: right; vertical-align: top;">
             ৳${total.toLocaleString()}
           </td>
         </tr>
@@ -164,8 +174,11 @@ function generateCashMemoEmailHtml(order: any, payload: NotificationPayload, tra
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <title>গৃহকথন: অফিসিয়াল ক্যাশ মেমো #${orderNumber}</title>
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+      <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     </head>
-    <body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
+    <body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: 'Hind Siliguri', 'Noto Sans Bengali', 'SolaimanLipi', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a;">
       <div style="max-width: 620px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.06);">
         
         <!-- Memo Brand Header -->

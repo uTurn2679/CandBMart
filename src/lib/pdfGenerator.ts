@@ -148,6 +148,9 @@ function buildInvoiceHtml(order: any): string {
 <head>
   <meta charset="UTF-8">
   <title>Cash-Memo-${order.orderNumber || "Invoice"}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     ${
       bengaliFontBase64
@@ -161,7 +164,6 @@ function buildInvoiceHtml(order: any): string {
     `
         : ""
     }
-    @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap');
     
     @page {
       size: A4 portrait;
@@ -175,7 +177,7 @@ function buildInvoiceHtml(order: any): string {
     }
     
     body {
-      font-family: 'Times New Roman', 'Noto Sans Bengali', Times, 'Hind Siliguri', serif;
+      font-family: 'Hind Siliguri', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       margin: 0;
       padding: 0;
       color: #0f172a;
