@@ -11,7 +11,7 @@ export async function POST(
     const { id } = await params;
     const user = await getCurrentUser();
 
-    if (!user || user.role !== "ADMIN") {
+    if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
       return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
     }
 

@@ -1283,6 +1283,16 @@ export default function AdminDashboard() {
                               <span>মেমো</span>
                             </button>
                             <button
+                              type="button"
+                              onClick={() => handleSendMemoEmail(o)}
+                              disabled={sendingMemoEmail}
+                              className="inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/30 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-300 p-1.5 px-2.5 rounded-lg text-[10px] font-bold border border-blue-200/60 dark:border-blue-800/50 transition cursor-pointer disabled:opacity-50"
+                              title="কাস্টমার ও এডমিনকে ক্যাশ মেমো ইমেইল পাঠান"
+                            >
+                              <Mail size={12} />
+                              <span>ইমেইল</span>
+                            </button>
+                            <button
                               onClick={() => {
                                 setSelectedOrder(o);
                                 setStatusNotes("");

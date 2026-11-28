@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import InvoiceModal from "@/components/InvoiceModal";
+import CourierCheckWidget from "@/components/admin/CourierCheckWidget";
 import {
   Package,
   ShoppingBag,
@@ -27,6 +28,7 @@ import {
   Percent,
   Layers,
   FileText,
+  ShieldCheck,
 } from "lucide-react";
 
 type OrderItem = {
@@ -107,6 +109,9 @@ export default function ModeratorDashboard() {
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
   const [sendingSteadfastId, setSendingSteadfastId] = useState<string | null>(null);
+  const [activeCourierModalPhone, setActiveCourierModalPhone] = useState<string | null>(null);
+  const [verifyingOrder, setVerifyingOrder] = useState<Order | null>(null);
+  const [courierSearchPhone, setCourierSearchPhone] = useState("");
 
   // Manual Order Modal State
   const [showManualOrderModal, setShowManualOrderModal] = useState(false);
@@ -259,15 +264,32 @@ export default function ModeratorDashboard() {
   };
 
   // Handle Send Memo Email
-  const handleSendEmail = async (orderId: string) => {
+  const handleSendEmail = async (order: Order) => {
+    if (!order) return;
+    const defaultEmail = order.customerEmail || "";
+    const promptMsg = defaultEmail
+      ? `কাস্টমার (${order.customerName}) এর ইমেইল ঠিকানা নিশ্চিত করুন:`
+      : `কাস্টমার (${order.customerName}) এর কোনো ইমেইল সংরক্ষিত নেই। প্রাপকের ইমেইল লিখুন:`;
+    const email = window.prompt(promptMsg, defaultEmail);
+    if (email === null) return;
+    if (!email.trim()) {
+      showToast("ইমেইল ঠিকানা দেওয়া হয়নি!", "error");
+      return;
+    }
+
     try {
-      setSendingEmailId(orderId);
-      const res = await fetch(`/api/orders/${orderId}/email-memo`, {
+      setSendingEmailId(order.id);
+      const res = await fetch(`/api/orders/${order.id}/send-memo`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        showToast("ক্যাশ মেমো সরাসরি ইমেইলে পাঠিয়ে দেওয়া হয়েছে!");
+        showToast(data.message || "ক্যাশ মেমো সরাসরি ইমেইলে পাঠিয়ে দেওয়া হয়েছে!");
+        setOrders((prev) =>
+          prev.map((o) => (o.id === order.id ? { ...o, customerEmail: email.trim() } : o))
+        );
       } else {
         showToast(data.error || "ইমেইল পাঠাতে সমস্যা হয়েছে!", "error");
       }
@@ -622,22 +644,60 @@ export default function ModeratorDashboard() {
               </button>
             </div>
 
-            {/* Filter Bar: Search + Status */}
-            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row gap-3 items-center justify-between">
-              {/* Search Bar */}
-              <div className="relative w-full md:w-80">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="অর্ডার নং / কাস্টমার নাম / ফোন..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
-                />
+            {/* Filter Bar: Search + Courier Fraud Check + Status */}
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col xl:flex-row gap-3 items-center justify-between">
+              <div className="flex flex-col sm:flex-row gap-2.5 w-full xl:w-auto items-center">
+                {/* Search Bar */}
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="অর্ডার নং / কাস্টমার নাম / ফোন..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                  />
+                </div>
+
+                {/* Live Courier History / Fraud Check Input */}
+                <div className="flex items-center gap-1.5 w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+                  <ShieldCheck size={16} className="text-emerald-600 shrink-0" />
+                  <input
+                    type="text"
+                    placeholder="ফোন দিয়ে কুরিয়ার হিস্ট্রি চেক..."
+                    value={courierSearchPhone}
+                    onChange={(e) => setCourierSearchPhone(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        const clean = courierSearchPhone.replace(/\D/g, "");
+                        if (clean.length >= 11) {
+                          setActiveCourierModalPhone(clean);
+                        } else {
+                          showToast("অনুগ্রহ করে ১১ ডিজিটের মোবাইল নম্বর দিন!", "error");
+                        }
+                      }
+                    }}
+                    className="text-xs bg-transparent focus:outline-none w-44 sm:w-52 font-mono py-1"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = courierSearchPhone.replace(/\D/g, "");
+                      if (clean.length >= 11) {
+                        setActiveCourierModalPhone(clean);
+                      } else {
+                        showToast("অনুগ্রহ করে ১১ ডিজিটের মোবাইল নম্বর দিন!", "error");
+                      }
+                    }}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
+                  >
+                    যাচাই
+                  </button>
+                </div>
               </div>
 
               {/* Status Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
+              <div className="flex flex-wrap items-center gap-1.5 w-full xl:w-auto">
                 <span className="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
                   <Filter className="w-3.5 h-3.5" /> স্ট্যাটাস:
                 </span>
@@ -716,6 +776,15 @@ export default function ModeratorDashboard() {
                             <td className="py-3.5 px-4">
                               <div className="font-medium text-slate-800">{order.customerName}</div>
                               <div className="text-xs text-slate-500 font-mono">{order.customerPhone}</div>
+                              <button
+                                type="button"
+                                onClick={() => setActiveCourierModalPhone(order.customerPhone)}
+                                className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200 mt-1 transition cursor-pointer"
+                                title="কাস্টমারের কুরিয়ার পার্সেল ডেলিভারি ও রিটার্ন রেকর্ড দেখুন"
+                              >
+                                <ShieldCheck size={11} className="text-emerald-600" />
+                                <span>কুরিয়ার রেকর্ড</span>
+                              </button>
                             </td>
 
                             {/* Delivery Address */}
@@ -734,20 +803,40 @@ export default function ModeratorDashboard() {
                             {/* Status Selector */}
                             <td className="py-3.5 px-4">
                               {order.orderStatus === "PENDING" || order.orderStatus === "PROCESSING" ? (
-                                <select
-                                  value={order.orderStatus}
-                                  disabled={updatingOrderId === order.id}
-                                  onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border focus:outline-none transition-colors ${
-                                    order.orderStatus === "PROCESSING"
-                                      ? "bg-blue-50 border-blue-300 text-blue-800"
-                                      : "bg-amber-50 border-amber-300 text-amber-800"
-                                  }`}
-                                >
-                                  <option value="PENDING">পেন্ডিং (PENDING)</option>
-                                  <option value="PROCESSING">কনফার্ম ও প্রসেসিং (PROCESSING)</option>
-                                  <option value="CANCELLED">✕ বাতিল করুন (CANCEL)</option>
-                                </select>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <select
+                                    value={order.orderStatus}
+                                    disabled={updatingOrderId === order.id}
+                                    onChange={(e) => {
+                                      if (e.target.value === "PROCESSING" && order.orderStatus === "PENDING") {
+                                        setVerifyingOrder(order);
+                                      } else {
+                                        handleStatusChange(order.id, e.target.value);
+                                      }
+                                    }}
+                                    className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border focus:outline-none transition-colors ${
+                                      order.orderStatus === "PROCESSING"
+                                        ? "bg-blue-50 border-blue-300 text-blue-800"
+                                        : "bg-amber-50 border-amber-300 text-amber-800"
+                                    }`}
+                                  >
+                                    <option value="PENDING">পেন্ডিং (PENDING)</option>
+                                    <option value="PROCESSING">কনফার্ম ও প্রসেসিং (PROCESSING)</option>
+                                    <option value="CANCELLED">✕ বাতিল করুন (CANCEL)</option>
+                                  </select>
+
+                                  {order.orderStatus === "PENDING" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setVerifyingOrder(order)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg transition shadow-xs cursor-pointer shrink-0"
+                                      title="কুরিয়ার হিস্ট্রি ও সেফটি চেক করে অর্ডার অনুমোদন করুন"
+                                    >
+                                      <ShieldCheck size={12} />
+                                      <span>অ্যাপ্রুভ</span>
+                                    </button>
+                                  )}
+                                </div>
                               ) : (
                                 <div className="flex flex-col gap-0.5">
                                   <span
@@ -827,7 +916,7 @@ export default function ModeratorDashboard() {
 
                                 {/* Send Memo via Email */}
                                 <button
-                                  onClick={() => handleSendEmail(order.id)}
+                                  onClick={() => handleSendEmail(order)}
                                   disabled={sendingEmailId === order.id}
                                   title="গ্রাহক ও এডমিনকে ইমেইল মেমো পাঠান"
                                   className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition-colors disabled:opacity-50"
@@ -1476,6 +1565,136 @@ export default function ModeratorDashboard() {
           order={selectedOrder}
           onClose={() => setSelectedOrder(null)}
         />
+      )}
+
+      {/* ========================================================================= */}
+      {/* COURIER CHECK MODAL (STEADFAST & ORDER HISTORY FRAUD/TRUST CHECK)          */}
+      {/* ========================================================================= */}
+      {activeCourierModalPhone && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={20} className="text-orange-500" />
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">কাস্টমার কুরিয়ার ও ফ্রড চেক</h3>
+                  <p className="text-[11px] text-slate-500 font-medium">Steadfast ও বিগত কুরিয়ার পার্সেল হিস্ট্রি</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setActiveCourierModalPhone(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <CourierCheckWidget phone={activeCourierModalPhone} />
+
+            <div className="pt-2 flex justify-end">
+              <button
+                onClick={() => setActiveCourierModalPhone(null)}
+                className="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                বন্ধ করুন
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ORDER APPROVAL & CUSTOMER SAFETY VERIFICATION MODAL                        */}
+      {/* ========================================================================= */}
+      {verifyingOrder && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-4 my-auto">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={22} className="text-orange-500" />
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    অর্ডার অনুমোদন ও কুরিয়ার সেফটি ভেরিফিকেশন (#{verifyingOrder.orderNumber})
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    অর্ডার কনফার্ম করার আগে গ্রাহকের কুরিয়ার ডেলিভারি ও রিটার্ন রেকর্ড যাচাই করুন
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setVerifyingOrder(null)}
+                className="text-slate-400 hover:text-slate-600 p-1 font-bold text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Customer & Order Brief */}
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <span className="text-[10px] text-slate-400 font-bold block uppercase">কাস্টমার:</span>
+                <span className="font-extrabold text-slate-800">{verifyingOrder.customerName}</span>
+                <span className="block text-slate-500 font-mono mt-0.5">{verifyingOrder.customerPhone}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] text-slate-400 font-bold block uppercase">মোট বিল:</span>
+                <span className="text-sm font-black text-orange-600">
+                  {Number(verifyingOrder.totalAmount || 0).toLocaleString()} ৳
+                </span>
+                <span className="block text-[11px] text-slate-500 mt-0.5">
+                  {verifyingOrder.deliveryZone === "INSIDE_DHAKA" ? "ঢাকার ভিতরে" : "ঢাকার বাইরে"}
+                </span>
+              </div>
+              <div className="col-span-2 text-slate-600 pt-1 border-t border-slate-200/60">
+                <span className="text-[10px] text-slate-400 font-bold block uppercase">ডেলিভারি ঠিকানা:</span>
+                <span>{verifyingOrder.deliveryAddress}</span>
+              </div>
+            </div>
+
+            {/* Live Courier Trust Widget */}
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                <ShieldCheck size={13} className="text-emerald-600" />
+                <span>গ্রাহকের কুরিয়ার ট্রাস্ট ও সেফটি রেকর্ড (Steadfast + Store):</span>
+              </label>
+              <CourierCheckWidget phone={verifyingOrder.customerPhone} />
+            </div>
+
+            {/* Action Buttons */}
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <button
+                onClick={() => setVerifyingOrder(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                ফিরে যান
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    handleStatusChange(verifyingOrder.id, "CANCELLED");
+                    setVerifyingOrder(null);
+                  }}
+                  disabled={updatingOrderId === verifyingOrder.id}
+                  className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold transition cursor-pointer border border-rose-200"
+                >
+                  ✕ অর্ডার বাতিল করুন
+                </button>
+                <button
+                  onClick={() => {
+                    handleStatusChange(verifyingOrder.id, "PROCESSING");
+                    setVerifyingOrder(null);
+                  }}
+                  disabled={updatingOrderId === verifyingOrder.id}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-md shadow-emerald-600/20 flex items-center gap-1.5"
+                >
+                  <CheckCircle size={14} />
+                  <span>✓ অনুমোদন দিন (PROCESSING)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
