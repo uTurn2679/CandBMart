@@ -192,3 +192,74 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
+
+// DELETE: Admin removes / deletes a Moderator account
+export async function DELETE(request: Request) {
+  try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser || currentUser.role !== "ADMIN") {
+      return NextResponse.json({ error: "Unauthorized access. Only admin allowed." }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    let moderatorId = searchParams.get("id");
+
+    if (!moderatorId) {
+      try {
+        const body = await request.json();
+        moderatorId = body.id;
+      } catch {}
+    }
+
+    if (!moderatorId) {
+      return NextResponse.json({ error: "মডারেটর আইডি প্রদান করা আবশ্যক।" }, { status: 400 });
+    }
+
+    // Verify target user is a moderator
+    const targetUser = await prisma.user.findUnique({
+      where: { id: moderatorId },
+    });
+
+    if (!targetUser) {
+      return NextResponse.json({ error: "মডারেটর অ্যাকাউন্টটি পাওয়া যায়নি।" }, { status: 404 });
+    }
+
+    if (targetUser.role !== "MODERATOR") {
+      return NextResponse.json({ error: "শুধুমাত্র মডারেটর অ্যাকাউন্ট অপসারণ করা যাবে।" }, { status: 400 });
+    }
+
+    // Protect historical order & payment records by clearing foreign key references
+    await prisma.order.updateMany({
+      where: { moderatorId: moderatorId },
+      data: { moderatorId: null },
+    });
+
+    await prisma.order.updateMany({
+      where: { userId: moderatorId },
+      data: { userId: null },
+    });
+
+    await prisma.payment.updateMany({
+      where: { verifiedById: moderatorId },
+      data: { verifiedById: null },
+    });
+
+    // Delete moderator actions log
+    await prisma.moderatorAction.deleteMany({
+      where: { moderatorId: moderatorId },
+    });
+
+    // Delete the moderator user
+    await prisma.user.delete({
+      where: { id: moderatorId },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `মডারেটর '${targetUser.name || targetUser.username}' কে সফলভাবে অপসারণ করা হয়েছে।`,
+    });
+  } catch (error) {
+    console.error("Error deleting moderator:", error);
+    return NextResponse.json({ error: "মডারেটর অপসারণ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।" }, { status: 500 });
+  }
+}

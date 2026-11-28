@@ -23,6 +23,8 @@ import {
   Copy,
   Check,
   Percent,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 import InvoiceModal from "@/components/InvoiceModal";
 
@@ -92,8 +94,37 @@ export default function ModeratorTracking() {
   } | null>(null);
   const [copied, setCopied] = useState(false);
 
+  // Moderator Delete Modal State
+  const [moderatorToDelete, setModeratorToDelete] = useState<Moderator | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   // Selected Order for Cash Memo Invoice
   const [selectedInvoiceOrder, setSelectedInvoiceOrder] = useState<any | null>(null);
+
+  // Handle Delete Moderator
+  const handleDeleteModerator = async (id: string) => {
+    try {
+      setDeleting(true);
+      const res = await fetch(`/api/admin/moderators?id=${id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setModeratorToDelete(null);
+        if (selectedModerator?.id === id) {
+          setSelectedModerator(null);
+        }
+        await loadModerators();
+      } else {
+        alert(data.error || "মডারেটর অপসারণ করা যায়নি।");
+      }
+    } catch (err) {
+      console.error("Failed to delete moderator:", err);
+      alert("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   // Load Moderators List
   const loadModerators = async () => {
@@ -543,9 +574,22 @@ export default function ModeratorTracking() {
                         </div>
                       </div>
 
-                      <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
-                        {mod.stats.successRate}% সাকসেস
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          {mod.stats.successRate}% সাকসেস
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setModeratorToDelete(mod);
+                          }}
+                          title="মডারেটর রিমুভ করুন"
+                          className="p-1.5 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition cursor-pointer"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Contact Badges */}
@@ -643,6 +687,14 @@ export default function ModeratorTracking() {
               <span className="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
                 {selectedModerator.stats.successRate}% সার্বিক সাফল্য
               </span>
+              <button
+                type="button"
+                onClick={() => setModeratorToDelete(selectedModerator)}
+                className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/40 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Trash2 size={14} />
+                <span>মডারেটর রিমুভ করুন</span>
+              </button>
             </div>
           </div>
 
@@ -1063,6 +1115,50 @@ export default function ModeratorTracking() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Delete Moderator Confirmation Modal */}
+      {moderatorToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 max-w-sm w-full space-y-4 shadow-2xl animate-in fade-in zoom-in-95">
+            <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center mx-auto">
+              <AlertTriangle size={24} />
+            </div>
+
+            <div className="text-center">
+              <h3 className="text-base font-black text-zinc-900 dark:text-white">
+                মডারেটর রিমুভ নিশ্চিতকরণ
+              </h3>
+              <p className="text-xs text-zinc-500 mt-1">
+                আপনি কি নিশ্চিত যে আপনি <strong className="text-zinc-800 dark:text-zinc-200">{moderatorToDelete.name}</strong> (@{moderatorToDelete.username}) কে মডারেটর থেকে স্থায়ীভাবে অপসারণ করতে চান?
+              </p>
+            </div>
+
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 rounded-xl text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+              ⚠️ তিনি আর মডারেটর হিসেবে লগইন করতে পারবেন না। তবে এই মডারেটরের প্রসেস করা সমস্ত পূর্বের অর্ডার ডাটাবেজে অক্ষত থাকবে।
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setModeratorToDelete(null)}
+                className="flex-1 py-2.5 text-zinc-600 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                বাতিল
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => handleDeleteModerator(moderatorToDelete.id)}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-md shadow-rose-600/20 transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {deleting && <RefreshCw size={13} className="animate-spin" />}
+                <span>{deleting ? "মুছে ফেলা হচ্ছে..." : "হ্যাঁ, রিমুভ করুন"}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
