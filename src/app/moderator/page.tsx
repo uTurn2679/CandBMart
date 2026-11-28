@@ -120,6 +120,7 @@ export default function ModeratorDashboard() {
     quantity: 1,
     unitPrice: 0,
     deliveryCharge: 70,
+    discountAmount: 0,
   });
   const [submittingManualOrder, setSubmittingManualOrder] = useState(false);
 
@@ -390,7 +391,9 @@ export default function ModeratorDashboard() {
     try {
       setSubmittingManualOrder(true);
       const subtotal = Number(manualForm.unitPrice) * Number(manualForm.quantity);
-      const totalAmount = subtotal + Number(manualForm.deliveryCharge);
+      const discount = Math.max(0, Number(manualForm.discountAmount || 0));
+      const delivery = Number(manualForm.deliveryCharge);
+      const totalAmount = Math.max(0, subtotal - discount + delivery);
 
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -402,7 +405,8 @@ export default function ModeratorDashboard() {
           deliveryAddress: manualForm.deliveryAddress,
           deliveryZone: manualForm.deliveryZone,
           paymentMethod: "COD",
-          deliveryCharge: Number(manualForm.deliveryCharge),
+          deliveryCharge: delivery,
+          discountAmount: discount,
           items: [
             {
               productName: manualForm.productName,
@@ -429,6 +433,7 @@ export default function ModeratorDashboard() {
           quantity: 1,
           unitPrice: 0,
           deliveryCharge: 70,
+          discountAmount: 0,
         });
         fetchOrders(timeframe);
       } else {
@@ -1347,12 +1352,12 @@ export default function ModeratorDashboard() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-medium text-slate-700 mb-1">একক মূল্য (টাকা) *</label>
+                    <label className="block font-medium text-slate-700 mb-1">একক নিয়মিত মূল্য (টাকা) *</label>
                     <input
                       type="number"
                       required
                       min="1"
-                      placeholder="500"
+                      placeholder="1000"
                       value={manualForm.unitPrice || ""}
                       onChange={(e) => setManualForm({ ...manualForm, unitPrice: Number(e.target.value) })}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
@@ -1372,11 +1377,52 @@ export default function ModeratorDashboard() {
                   </div>
                 </div>
 
-                <div className="bg-orange-50 p-3 rounded-xl flex items-center justify-between text-xs font-semibold text-orange-900">
-                  <span>সর্বমোট প্রদেয় (ডেলিভারি সহ):</span>
-                  <span className="text-base text-orange-600">
-                    {(Number(manualForm.unitPrice) * Number(manualForm.quantity) + Number(manualForm.deliveryCharge)).toLocaleString()} ৳
-                  </span>
+                {/* Special Discount Field for Customer Bargaining */}
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1 flex items-center justify-between">
+                    <span>বিশেষ ছাড় / ডিসকাউন্ট (টাকা - ঐচ্ছিক)</span>
+                    <span className="text-[11px] text-emerald-600 font-bold">কাস্টমারকে যত টাকা ছাড় দিচ্ছেন</span>
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 100"
+                    value={manualForm.discountAmount || ""}
+                    onChange={(e) => setManualForm({ ...manualForm, discountAmount: Number(e.target.value) })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    * পণ্যের নিয়মিত মূল্যের সাথে এই ছাড় বিয়োগ হয়ে ক্যাশ মেমোতে &apos;বিশেষ ছাড় / ডিসকাউন্ট&apos; হিসেবে স্পষ্ট দেখাবে।
+                  </p>
+                </div>
+
+                <div className="bg-orange-50 p-3.5 rounded-xl space-y-1.5 text-xs text-orange-950 font-medium border border-orange-200/60">
+                  <div className="flex justify-between">
+                    <span>পণ্য সাবটোটাল:</span>
+                    <span>{(Number(manualForm.unitPrice || 0) * Number(manualForm.quantity || 1)).toLocaleString()} ৳</span>
+                  </div>
+                  {Number(manualForm.discountAmount || 0) > 0 && (
+                    <div className="flex justify-between text-emerald-700 font-bold">
+                      <span>বিশেষ ছাড় (ডিসকাউন্ট):</span>
+                      <span>-{Number(manualForm.discountAmount || 0).toLocaleString()} ৳</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-slate-600">
+                    <span>ডেলিভারি চার্জ:</span>
+                    <span>+{Number(manualForm.deliveryCharge || 0).toLocaleString()} ৳</span>
+                  </div>
+                  <div className="flex justify-between items-center text-sm font-black text-orange-600 pt-1.5 border-t border-orange-200/80">
+                    <span>সর্বমোট প্রদেয় (Net Payable):</span>
+                    <span className="text-base font-extrabold">
+                      {Math.max(
+                        0,
+                        Number(manualForm.unitPrice || 0) * Number(manualForm.quantity || 1) -
+                          Number(manualForm.discountAmount || 0) +
+                          Number(manualForm.deliveryCharge || 0)
+                      ).toLocaleString()}{" "}
+                      ৳
+                    </span>
+                  </div>
                 </div>
               </div>
 

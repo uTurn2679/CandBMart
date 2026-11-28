@@ -24,6 +24,7 @@ import {
   Edit,
   ClipboardList,
   Tags,
+  Tag,
   Bell,
   AlertTriangle,
   Boxes,
@@ -68,6 +69,10 @@ export default function AdminDashboard() {
   const [sendingToSteadfast, setSendingToSteadfast] = useState(false);
   const [courierSearchPhone, setCourierSearchPhone] = useState("");
   const [activeCourierModalPhone, setActiveCourierModalPhone] = useState<string | null>(null);
+  // Custom discount for bargaining / negotiated price
+  const [showDiscountInput, setShowDiscountInput] = useState(false);
+  const [customDiscountInput, setCustomDiscountInput] = useState("");
+  const [updatingDiscount, setUpdatingDiscount] = useState(false);
 
   // Coupon Tab states
   const [coupons, setCoupons] = useState<any[]>([]);
@@ -412,6 +417,40 @@ export default function AdminDashboard() {
       alert("Error occurred while updating order");
     } finally {
       setStatusUpdateLoading(false);
+    }
+  };
+
+  // Handle Custom Discount Update (for customer bargaining / negotiated price)
+  const handleApplyCustomDiscount = async (orderId: string) => {
+    try {
+      setUpdatingDiscount(true);
+      const discount = Math.max(0, Number(customDiscountInput) || 0);
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ discountAmount: discount }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setShowDiscountInput(false);
+        loadOrders();
+        setSelectedOrder((prev: any) => {
+          if (!prev) return null;
+          const subtotal = Number(prev.subtotalAmount || (Number(prev.totalAmount || 0) - Number(prev.deliveryCharge || 0)));
+          const delivery = Number(prev.deliveryCharge || 0);
+          return {
+            ...prev,
+            discountAmount: discount,
+            totalAmount: Math.max(0, subtotal - discount + delivery),
+          };
+        });
+      } else {
+        alert(data.error || "ডিসকাউন্ট আপডেট করতে সমস্যা হয়েছে।");
+      }
+    } catch {
+      alert("সার্ভার সংযোগ ত্রুটি!");
+    } finally {
+      setUpdatingDiscount(false);
     }
   };
 
@@ -1460,6 +1499,80 @@ export default function AdminDashboard() {
                           <span>{item.quantity} x {item.unitPrice} TK</span>
                         </div>
                       ))}
+                    </div>
+                  </div>
+
+                  {/* Financial Breakdown & Customer Special Discount */}
+                  <div className="bg-zinc-50 dark:bg-zinc-950 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-900 space-y-2.5">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">হিসাব ও ছাড় (Discount)</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowDiscountInput(!showDiscountInput);
+                          setCustomDiscountInput(String(selectedOrder.discountAmount || ""));
+                        }}
+                        className="text-brand-orange hover:underline font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                      >
+                        <Tag size={12} />
+                        <span>{showDiscountInput ? "বন্ধ করুন" : "ছাড় / ডিসকাউন্ট পরিবর্তন"}</span>
+                      </button>
+                    </div>
+
+                    {showDiscountInput && (
+                      <div className="p-3 bg-orange-50/80 dark:bg-orange-950/20 rounded-xl border border-orange-200/60 dark:border-orange-900/40 space-y-2">
+                        <label className="block text-[11px] font-bold text-orange-900 dark:text-orange-200">
+                          কাস্টমার বিশেষ ছাড় / ডিসকাউন্ট (টাকা):
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder="e.g. 100"
+                            value={customDiscountInput}
+                            onChange={(e) => setCustomDiscountInput(e.target.value)}
+                            className="flex-1 bg-white dark:bg-zinc-900 border border-orange-200 dark:border-orange-800 rounded-lg p-2 text-xs font-bold outline-none focus:border-brand-orange"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleApplyCustomDiscount(selectedOrder.id)}
+                            disabled={updatingDiscount}
+                            className="bg-brand-orange hover:bg-brand-orange/90 text-white text-xs font-bold px-3 py-2 rounded-lg transition disabled:opacity-50 cursor-pointer"
+                          >
+                            {updatingDiscount ? "সেভ হচ্ছে..." : "সেভ করুন"}
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-zinc-500">
+                          * কাস্টমারের সাথে রফা করা কম মূল্যের পার্থক্য এখানে লিখুন। ক্যাশ মেমো ও স্টেডফাস্ট COD-তে এই ছাড় স্বয়ংক্রিয়ভাবে বাদ যাবে।
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5 text-xs font-bold text-zinc-600 dark:text-zinc-400">
+                      <div className="flex justify-between">
+                        <span>পণ্য সাবটোটাল:</span>
+                        <span className="text-zinc-900 dark:text-white">
+                          {(
+                            Number(selectedOrder.subtotalAmount) ||
+                            Number(selectedOrder.totalAmount || 0) - Number(selectedOrder.deliveryCharge || 0)
+                          ).toLocaleString()}{" "}
+                          ৳
+                        </span>
+                      </div>
+                      {Number(selectedOrder.discountAmount || 0) > 0 && (
+                        <div className="flex justify-between text-emerald-600 font-black">
+                          <span>বিশেষ ছাড় (ডিসকাউন্ট):</span>
+                          <span>-{Number(selectedOrder.discountAmount).toLocaleString()} ৳</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span>ডেলিভারি চার্জ:</span>
+                        <span className="text-zinc-900 dark:text-white">+{Number(selectedOrder.deliveryCharge || 0).toLocaleString()} ৳</span>
+                      </div>
+                      <div className="flex justify-between items-center text-sm font-black text-brand-orange pt-1.5 border-t border-zinc-200 dark:border-zinc-800">
+                        <span>কাস্টমার পরিশোধ করবে (Net Total):</span>
+                        <span className="text-base font-extrabold">{Number(selectedOrder.totalAmount || 0).toLocaleString()} ৳</span>
+                      </div>
                     </div>
                   </div>
 

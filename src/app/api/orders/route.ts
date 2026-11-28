@@ -73,3 +73,91 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
+
+// 2. POST: Manual Order Entry by Moderator or Admin (Phone/Chat orders with Bargain/Discount)
+export async function POST(request: Request) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || (user.role !== "ADMIN" && user.role !== "MODERATOR")) {
+      return NextResponse.json({ error: "Unauthorized access." }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const {
+      customerName,
+      customerPhone,
+      customerEmail,
+      deliveryAddress,
+      deliveryZone,
+      deliveryCharge = 70,
+      discountAmount = 0,
+      paymentMethod = "COD",
+      items = [],
+    } = body;
+
+    if (!customerName || !customerPhone || !deliveryAddress || !items.length) {
+      return NextResponse.json({ error: "সকল প্রয়োজনীয় তথ্য পূরণ করুন।" }, { status: 400 });
+    }
+
+    const subtotal = items.reduce(
+      (acc: number, item: any) => acc + Number(item.unitPrice || 0) * Number(item.quantity || 1),
+      0
+    );
+    const discount = Math.max(0, Number(discountAmount || 0));
+    const shipping = Math.max(0, Number(deliveryCharge || 0));
+    const totalAmount = Math.max(0, subtotal - discount + shipping);
+
+    const uniqueSuffix = Date.now().toString().slice(-6);
+    const randomPart = Math.floor(1000 + Math.random() * 9000);
+    const orderNumber = `BD-${uniqueSuffix}-${randomPart}`;
+
+    const order = await prisma.order.create({
+      data: {
+        orderNumber,
+        customerName,
+        customerPhone,
+        customerEmail: customerEmail || null,
+        deliveryAddress,
+        deliveryZone: deliveryZone || "INSIDE_DHAKA",
+        subtotalAmount: subtotal,
+        deliveryCharge: shipping,
+        discountAmount: discount,
+        totalAmount,
+        orderStatus: "PENDING",
+        paymentStatus: "PENDING",
+        moderatorId: user.id,
+        items: {
+          create: items.map((item: any) => ({
+            productName: item.productName || "Product",
+            variantName: item.variantName || "Standard",
+            quantity: Number(item.quantity || 1),
+            unitPrice: Number(item.unitPrice || 0),
+            totalPrice: Number(item.unitPrice || 0) * Number(item.quantity || 1),
+          })),
+        },
+        payment: {
+          create: {
+            paymentMethod,
+            paymentStatus: "PENDING",
+            amountPaid: 0,
+          },
+        },
+        trackingHistory: {
+          create: {
+            status: "PENDING",
+            notes: `ম্যানুয়াল অর্ডার তৈরি করেছেন: ${user.name || user.username || user.role} (ছাড়/ডিসকাউন্ট: ${discount} ৳)`,
+          },
+        },
+      },
+      include: {
+        items: true,
+        payment: true,
+      },
+    });
+
+    return NextResponse.json({ success: true, order });
+  } catch (error) {
+    console.error("Failed to create manual order:", error);
+    return NextResponse.json({ error: "অর্ডার তৈরি করতে সমস্যা হয়েছে।" }, { status: 500 });
+  }
+}

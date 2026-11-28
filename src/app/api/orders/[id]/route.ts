@@ -70,7 +70,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     const body = await request.json();
-    const { orderStatus, paymentStatus, notes } = body;
+    const { orderStatus, paymentStatus, notes, discountAmount, deliveryCharge } = body;
 
     // Find the order
     const order = await prisma.order.findUnique({
@@ -125,6 +125,23 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           },
         });
       }
+    }
+
+    // Process custom discount or delivery fee adjustment (e.g. customer negotiated price)
+    if (typeof discountAmount === "number" || typeof deliveryCharge === "number") {
+      const discount = typeof discountAmount === "number" ? Math.max(0, Number(discountAmount)) : Number(order.discountAmount || 0);
+      const delivery = typeof deliveryCharge === "number" ? Math.max(0, Number(deliveryCharge)) : Number(order.deliveryCharge || 0);
+      const subtotal = Number(order.subtotalAmount || 0);
+      const newTotal = Math.max(0, subtotal - discount + delivery);
+
+      updateData.discountAmount = discount;
+      updateData.deliveryCharge = delivery;
+      updateData.totalAmount = newTotal;
+
+      trackingHistoryCreate.push({
+        status: order.orderStatus,
+        notes: notes || `বিশেষ ছাড় / ডিসকাউন্ট আপডেট: -${discount} ৳ (সর্বমোট প্রদেয়: ${newTotal} ৳) - আপডেট করেছেন: ${user.name || user.username || user.role}`,
+      });
     }
 
     // Apply updates inside a transaction
