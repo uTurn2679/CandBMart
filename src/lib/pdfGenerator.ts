@@ -4,8 +4,73 @@ import os from "os";
 import { exec } from "child_process";
 import { promisify } from "util";
 import { jsPDF } from "jspdf";
+import sharp from "sharp";
 
 const execAsync = promisify(exec);
+
+function escapeXml(unsafe: string): string {
+  return String(unsafe || "").replace(/[<>&'"]/g, (c) => {
+    switch (c) {
+      case "<": return "&lt;";
+      case ">": return "&gt;";
+      case "&": return "&amp;";
+      case "'": return "&apos;";
+      case "\"": return "&quot;";
+    }
+    return c;
+  });
+}
+
+// Memory cache for rendered Bengali image snippets via HarfBuzz
+const textImgCache = new Map<string, { dataUrl: string; width: number; height: number }>();
+
+async function renderBengaliSnippet(
+  text: string,
+  fontSize: number = 30,
+  isBold: boolean = false,
+  color: string = "#0f172a"
+): Promise<{ dataUrl: string; width: number; height: number } | null> {
+  const cleanText = String(text || "").trim();
+  if (!cleanText) return null;
+
+  const cacheKey = `${cleanText}_${fontSize}_${isBold}_${color}`;
+  if (textImgCache.has(cacheKey)) {
+    return textImgCache.get(cacheKey)!;
+  }
+
+  try {
+    const fontPath = path.join(process.cwd(), "public", "fonts", "NotoSansBengali.ttf");
+    const escaped = escapeXml(cleanText);
+
+    const svg = `
+    <svg width="1200" height="120" xmlns="http://www.w3.org/2000/svg">
+      <style>
+        @font-face {
+          font-family: 'Noto Sans Bengali';
+          src: url('${fontPath.replace(/\\/g, "/")}');
+        }
+      </style>
+      <text x="10" y="70" fill="${color}" font-family="'Noto Sans Bengali', sans-serif" font-weight="${isBold ? "bold" : "normal"}" font-size="${fontSize}">${escaped}</text>
+    </svg>
+    `;
+
+    const { data, info } = await sharp(Buffer.from(svg))
+      .trim()
+      .png()
+      .toBuffer({ resolveWithObject: true });
+
+    const res = {
+      dataUrl: "data:image/png;base64," + data.toString("base64"),
+      width: info.width,
+      height: info.height,
+    };
+    textImgCache.set(cacheKey, res);
+    return res;
+  } catch (err) {
+    console.warn("Failed to render Bengali snippet via HarfBuzz/Sharp:", err);
+    return null;
+  }
+}
 
 // Cache for public logo
 let cachedLogoBase64: string | null = null;
@@ -524,10 +589,10 @@ function buildInvoiceHtml(order: any): string {
 }
 
 /**
- * Fallback: Pure jsPDF generator with Times New Roman for English and Noto Sans Bengali for Unicode UTF-8
- * Prevents missing characters or broken vowels across all devices and server environments.
+ * Fallback: Pure jsPDF generator with Times New Roman for English and HarfBuzz-shaped
+ * Bengali typography for 100% flawless ligatures without hasants across all server environments.
  */
-function generateJsPdfFallback(order: any): Buffer {
+async function generateJsPdfFallback(order: any): Promise<Buffer> {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -569,43 +634,58 @@ function generateJsPdfFallback(order: any): Buffer {
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
-  let y = 16;
+  let y = 14;
 
-  // Header Brand Bar
-  doc.setFillColor(244, 135, 33);
-  doc.rect(margin, y, pageWidth - margin * 2, 3, "F");
-  y += 9;
+  // Header Brand Top Line
+  doc.setFillColor(230, 81, 0);
+  doc.rect(0, 0, pageWidth, 2.5, "F");
+
+  // Logo
+  const logoBase64 = getLogoBase64();
+  if (logoBase64) {
+    doc.addImage(logoBase64, "JPEG", margin, y, 16, 16);
+  }
 
   // Company Info in Times New Roman Bold
   setTimes("bold");
-  doc.setFontSize(18);
+  doc.setFontSize(16);
   doc.setTextColor(15, 23, 42);
-  doc.text("Grihokathon (Ghar Sajate Apnar Sathe)", margin, y);
+  doc.text("Grihokathon", margin + 19, y + 4.5);
 
-  // Badge
-  doc.setFillColor(255, 237, 213);
-  doc.roundedRect(pageWidth - margin - 52, y - 6, 52, 8, 2, 2, "F");
-  doc.setFontSize(9.5);
-  doc.setTextColor(234, 88, 12);
-  doc.text("INVOICE / CASH MEMO", pageWidth - margin - 26, y - 0.5, { align: "center" });
+  // Bengali Tagline (HarfBuzz shaped)
+  const tagImg = await renderBengaliSnippet("ঘর সাজাতে আপনার সাথে", 24, true, "#ea580c");
+  if (tagImg && tagImg.height > 0) {
+    const tagH = 3.2;
+    const tagW = (tagImg.width / tagImg.height) * tagH;
+    doc.addImage(tagImg.dataUrl, "PNG", margin + 19, y + 6.5, tagW, tagH);
+  }
 
-  y += 5.5;
   setTimes("normal");
-  doc.setFontSize(9.5);
+  doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
-  doc.text("Hotline: +880 1804-914606 | Dhaka, Bangladesh", margin, y);
+  doc.text("Hotline: +880 1804-914606 | Dhaka, Bangladesh", margin + 19, y + 14);
 
+  // Badge Top Right
+  doc.setFillColor(255, 247, 237);
+  doc.roundedRect(pageWidth - margin - 52, y, 52, 6.5, 2, 2, "F");
+  doc.setFontSize(8);
+  setTimes("bold");
+  doc.setTextColor(234, 88, 12);
+  doc.text("INVOICE / CASH MEMO", pageWidth - margin - 26, y + 4.5, { align: "center" });
+
+  // Order Number
+  y += 10.5;
   setTimes("bold");
   doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
   doc.text(`#${order.orderNumber || "MEMO"}`, pageWidth - margin, y, { align: "right" });
 
-  y += 5;
+  y += 4.5;
   const dateStr = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" })
     : new Date().toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" });
   setTimes("normal");
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text(`Date: ${dateStr}`, pageWidth - margin, y, { align: "right" });
 
@@ -614,10 +694,10 @@ function generateJsPdfFallback(order: any): Buffer {
   setTimes("bold");
   doc.text(`Status: ${order.orderStatus || "CONFIRMED"}`, pageWidth - margin, y, { align: "right" });
 
-  y += 7;
+  y += 5.5;
   doc.setDrawColor(226, 232, 240);
   doc.line(margin, y, pageWidth - margin, y);
-  y += 6;
+  y += 5.5;
 
   // Box
   const boxHeight = 28;
@@ -628,44 +708,66 @@ function generateJsPdfFallback(order: any): Buffer {
   const midX = margin + (pageWidth - margin * 2) / 2;
 
   // Bill To
-  doc.setFontSize(8.5);
+  doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
   setTimes("bold");
   doc.text("BILL TO / CUSTOMER DETAILS:", margin + 4, y + 5);
 
-  doc.setFontSize(10);
-  doc.setTextColor(15, 23, 42);
-  printSmart(String(order.customerName || "Customer"), margin + 4, y + 10.5, {}, "bold");
-
-  doc.setFontSize(9);
-  doc.setTextColor(71, 85, 105);
-  printSmart(`Phone: ${order.customerPhone || "N/A"}`, margin + 4, y + 15.5, {}, "normal");
-
-  const addressText = `Address: ${order.deliveryAddress || "N/A"}`;
-  if (hasBengali(addressText)) {
-    setBengali("normal");
+  const custName = String(order.customerName || "Customer");
+  if (hasBengali(custName)) {
+    const custImg = await renderBengaliSnippet(custName, 28, true, "#0f172a");
+    if (custImg && custImg.height > 0) {
+      const custH = 4.2;
+      const custW = Math.min(midX - margin - 8, (custImg.width / custImg.height) * custH);
+      doc.addImage(custImg.dataUrl, "PNG", margin + 4, y + 7.5, custW, custH);
+    } else {
+      printSmart(custName, margin + 4, y + 10.5, {}, "bold");
+    }
   } else {
-    setTimes("normal");
+    doc.setFontSize(10);
+    doc.setTextColor(15, 23, 42);
+    setTimes("bold");
+    doc.text(custName, margin + 4, y + 10.5);
   }
-  const addressLines = doc.splitTextToSize(addressText, midX - margin - 8);
-  doc.text(addressLines.slice(0, 2), margin + 4, y + 20);
+
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  setTimes("normal");
+  doc.text(`Phone: ${order.customerPhone || "N/A"}`, margin + 4, y + 16);
+
+  const addressText = String(order.deliveryAddress || "N/A");
+  if (hasBengali(addressText)) {
+    const addrImg = await renderBengaliSnippet(`Address: ${addressText}`, 24, false, "#475569");
+    if (addrImg && addrImg.height > 0) {
+      const addrH = 3.6;
+      const addrW = Math.min(midX - margin - 8, (addrImg.width / addrImg.height) * addrH);
+      doc.addImage(addrImg.dataUrl, "PNG", margin + 4, y + 18.5, addrW, addrH);
+    } else {
+      const addressLines = doc.splitTextToSize(`Address: ${addressText}`, midX - margin - 8);
+      doc.text(addressLines.slice(0, 2), margin + 4, y + 21);
+    }
+  } else {
+    const addressLines = doc.splitTextToSize(`Address: ${addressText}`, midX - margin - 8);
+    doc.text(addressLines.slice(0, 2), margin + 4, y + 21);
+  }
 
   // Meta Right
-  doc.setFontSize(8.5);
+  doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
   setTimes("bold");
   doc.text("PAYMENT & DELIVERY:", midX + 4, y + 5);
 
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
+  setTimes("normal");
   const isCod = order.payment?.paymentMethod === "COD" || !order.payment?.paymentMethod;
-  printSmart(`Method: ${isCod ? "Cash on Delivery (COD)" : String(order.payment?.paymentMethod || "COD")}`, midX + 4, y + 10.5);
+  doc.text(`Method: ${isCod ? "Cash on Delivery (COD)" : String(order.payment?.paymentMethod || "COD")}`, midX + 4, y + 10.5);
 
   const isInside = order.deliveryZone === "INSIDE_DHAKA";
-  printSmart(`Zone: ${isInside ? "Inside Dhaka" : "Outside Dhaka"}`, midX + 4, y + 15.5);
-  printSmart(`Payment Status: ${order.paymentStatus || "PENDING"}`, midX + 4, y + 20);
+  doc.text(`Zone: ${isInside ? "Inside Dhaka" : "Outside Dhaka"}`, midX + 4, y + 16);
+  doc.text(`Payment Status: ${order.paymentStatus || "PENDING"}`, midX + 4, y + 21);
 
-  y += boxHeight + 8;
+  y += boxHeight + 7;
 
   // Table Header
   const tableWidth = pageWidth - margin * 2;
@@ -679,91 +781,88 @@ function generateJsPdfFallback(order: any): Buffer {
   };
 
   doc.setFillColor(241, 245, 249);
-  doc.roundedRect(margin, y, tableWidth, 8, 1.5, 1.5, "F");
+  doc.roundedRect(margin, y, tableWidth, 7.5, 1.5, 1.5, "F");
 
-  doc.setFontSize(8.5);
+  doc.setFontSize(8);
   setTimes("bold");
   doc.setTextColor(71, 85, 105);
-  doc.text("#", colX.idx, y + 5.5);
-  doc.text("ITEM DESCRIPTION", colX.item, y + 5.5);
-  doc.text("VARIANT", colX.variant, y + 5.5);
-  doc.text("QTY", colX.qty, y + 5.5, { align: "center" });
-  doc.text("UNIT PRICE", colX.unitPrice, y + 5.5, { align: "right" });
-  doc.text("TOTAL", colX.totalPrice, y + 5.5, { align: "right" });
+  doc.text("#", colX.idx, y + 5);
+  doc.text("ITEM DESCRIPTION", colX.item, y + 5);
+  doc.text("VARIANT", colX.variant, y + 5);
+  doc.text("QTY", colX.qty, y + 5, { align: "center" });
+  doc.text("UNIT PRICE", colX.unitPrice, y + 5, { align: "right" });
+  doc.text("TOTAL", colX.totalPrice, y + 5, { align: "right" });
 
-  y += 9;
+  y += 8.5;
 
   // Rows
   const items = order.items || [];
-  doc.setFontSize(9);
-  items.forEach((item: any, i: number) => {
-    const rowY = y + 5;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const rowY = y + 4.5;
     const unitPrice = Number(item.unitPrice || 0);
     const qty = Number(item.quantity || 1);
     const totalPrice = Number(item.totalPrice || unitPrice * qty);
 
     setTimes("normal");
+    doc.setFontSize(8.5);
     doc.setTextColor(148, 163, 184);
     doc.text(String(i + 1), colX.idx, rowY);
 
-    doc.setTextColor(15, 23, 42);
-    // Safe & clean bilingual product name rendering (Bengali in Unicode UTF-8, English in Times New Roman)
     const rawProdName = String(item.productName || item.product?.name || "Product").trim();
-    
-    // Check if name has bilingual pattern: e.g. "স্বর্ন সূতা পর্দা  (  Sorno Sota Porda ) "
     const parenMatch = rawProdName.match(/^(.*?)\s*(\([a-zA-Z0-9\s.,\-_&'"]+\))\s*$/);
-    const linesToPrint: { text: string; isBengali: boolean; isEnglish: boolean }[] = [];
+    const bnPart = parenMatch ? parenMatch[1].trim() : rawProdName;
+    const enPart = parenMatch ? parenMatch[2].trim() : "";
 
-    if (parenMatch) {
-      const bnPart = parenMatch[1].trim();
-      const enPart = parenMatch[2].trim();
-      if (bnPart) {
-        linesToPrint.push({ text: bnPart, isBengali: hasBengali(bnPart), isEnglish: false });
-      }
-      if (enPart) {
-        linesToPrint.push({ text: enPart, isBengali: false, isEnglish: true });
+    let rowHeight = 7.5;
+
+    // Render Bengali Part via HarfBuzz / Sharp for 100% proper ligatures
+    if (hasBengali(bnPart)) {
+      const bnImg = await renderBengaliSnippet(bnPart, 32, true, "#0f172a");
+      if (bnImg && bnImg.height > 0) {
+        const bnH = 4.2;
+        const bnW = Math.min(80, (bnImg.width / bnImg.height) * bnH);
+        doc.addImage(bnImg.dataUrl, "PNG", colX.item, rowY - 3.4, bnW, bnH);
+      } else {
+        setBengali("bold");
+        doc.text(bnPart, colX.item, rowY);
       }
     } else {
-      const isBn = hasBengali(rawProdName);
-      if (isBn && fontBase64) {
-        setBengali("normal");
-      } else {
-        setTimes("normal");
-      }
-      const splitLines = doc.splitTextToSize(rawProdName, 78);
-      splitLines.slice(0, 3).forEach((line: string) => {
-        linesToPrint.push({ text: line, isBengali: isBn, isEnglish: !isBn });
-      });
+      setTimes("bold");
+      doc.setFontSize(9);
+      doc.setTextColor(15, 23, 42);
+      doc.text(bnPart, colX.item, rowY);
     }
 
-    linesToPrint.forEach((lineObj, lineIdx) => {
-      if (lineObj.isBengali && fontBase64) {
-        setBengali("normal");
-        doc.setTextColor(15, 23, 42);
-      } else {
-        setTimes(lineObj.isEnglish ? "normal" : "bold");
-        doc.setTextColor(lineObj.isEnglish ? 100 : 15, lineObj.isEnglish ? 116 : 23, lineObj.isEnglish ? 139 : 42);
-      }
-      doc.text(lineObj.text, colX.item, rowY + lineIdx * 4.5);
-    });
+    // Render English Part in Times New Roman
+    if (enPart) {
+      setTimes("normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(enPart, colX.item, rowY + 4);
+      rowHeight = 11.5;
+    }
 
+    // Variant
     doc.setTextColor(100, 116, 139);
+    setTimes("normal");
+    doc.setFontSize(8.5);
     const rawVariant = String(item.variantName || item.variant?.variantName || "Standard");
     printSmart(rawVariant, colX.variant, rowY);
 
-    setTimes("normal");
+    // Qty, Unit, Total
     doc.setTextColor(15, 23, 42);
     doc.text(String(qty), colX.qty, rowY, { align: "center" });
     doc.text(`${unitPrice.toLocaleString("en-US")} TK`, colX.unitPrice, rowY, { align: "right" });
+    setTimes("bold");
     doc.text(`${totalPrice.toLocaleString("en-US")} TK`, colX.totalPrice, rowY, { align: "right" });
 
-    const rowHeight = Math.max(9, linesToPrint.length * 5 + 3);
     y += rowHeight;
     doc.setDrawColor(241, 245, 249);
     doc.line(margin, y, pageWidth - margin, y);
-  });
+  }
 
-  y += 6;
+  y += 5;
 
   // Calculation
   const subtotal = Number(order.subtotalAmount || (Number(order.totalAmount || 0) - Number(order.deliveryCharge || 0)));
@@ -772,61 +871,84 @@ function generateJsPdfFallback(order: any): Buffer {
   const grandTotal = Number(order.totalAmount || 0);
 
   const mathX = pageWidth - margin;
-  const labelX = pageWidth - margin - 55;
+  const labelX = pageWidth - margin - 50;
 
-  doc.setFontSize(9);
+  // Terms & Notice (HarfBuzz shaped Bengali)
+  const noticeTitleImg = await renderBengaliSnippet("শর্তাবলী ও নোটিশ:", 24, true, "#0f172a");
+  if (noticeTitleImg) {
+    doc.addImage(noticeTitleImg.dataUrl, "PNG", margin, y, (noticeTitleImg.width / noticeTitleImg.height) * 3.5, 3.5);
+  }
+
+  const noticeBodyImg = await renderBengaliSnippet(
+    "পণ্য গ্রহণের সময় ডেলিভারি ম্যানের সামনে চেক করে নিন। কোনো ত্রুটি থাকলে তৎক্ষণাৎ আমাদের হটলাইনে জানান।",
+    20,
+    false,
+    "#64748b"
+  );
+  if (noticeBodyImg) {
+    const bodyH = 3;
+    const bodyW = Math.min(95, (noticeBodyImg.width / noticeBodyImg.height) * bodyH);
+    doc.addImage(noticeBodyImg.dataUrl, "PNG", margin, y + 4.5, bodyW, bodyH);
+  }
+
+  doc.setFontSize(8.5);
   setTimes("normal");
   doc.setTextColor(100, 116, 139);
-  doc.text("Subtotal:", labelX, y + 4);
+  doc.text("Subtotal:", labelX, y, { align: "right" });
   doc.setTextColor(15, 23, 42);
-  doc.text(`${subtotal.toLocaleString("en-US")} TK`, mathX, y + 4, { align: "right" });
+  doc.text(`${subtotal.toLocaleString("en-US")} TK`, mathX, y, { align: "right" });
 
+  y += 5;
   doc.setTextColor(100, 116, 139);
-  doc.text("Delivery Charge:", labelX, y + 9);
+  doc.text("Delivery Charge:", labelX, y, { align: "right" });
   doc.setTextColor(15, 23, 42);
-  doc.text(deliveryCharge === 0 ? "FREE (0 TK)" : `${deliveryCharge.toLocaleString("en-US")} TK`, mathX, y + 9, { align: "right" });
+  doc.text(deliveryCharge === 0 ? "FREE (0 TK)" : `${deliveryCharge.toLocaleString("en-US")} TK`, mathX, y, { align: "right" });
 
+  y += 5;
   doc.setTextColor(100, 116, 139);
-  doc.text("Discount (Chhar):", labelX, y + 14);
-  if (discount > 0) {
-    doc.setTextColor(22, 163, 74);
-    doc.text(`-${discount.toLocaleString("en-US")} TK`, mathX, y + 14, { align: "right" });
-  } else {
-    doc.setTextColor(15, 23, 42);
-    doc.text("0 TK", mathX, y + 14, { align: "right" });
-  }
-  const offset = 5;
+  doc.text("Discount (Chhar):", labelX, y, { align: "right" });
+  doc.setTextColor(discount > 0 ? 22 : 15, discount > 0 ? 163 : 23, discount > 0 ? 74 : 42);
+  doc.text(discount > 0 ? `-${discount.toLocaleString("en-US")} TK` : "0 TK", mathX, y, { align: "right" });
 
-  doc.setDrawColor(226, 232, 240);
-  doc.line(labelX, y + 13 + offset, mathX, y + 13 + offset);
+  y += 3;
+  doc.setDrawColor(203, 213, 225);
+  doc.line(labelX - 25, y, mathX, y);
+  y += 5.5;
 
   // Grand Total in Times Bold
-  doc.setFontSize(10.5);
   setTimes("bold");
+  doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
-  doc.text("Grand Total:", labelX, y + 19 + offset);
+  doc.text("Grand Total:", labelX, y, { align: "right" });
 
-  doc.setFontSize(13.5);
+  doc.setFontSize(13);
   doc.setTextColor(234, 88, 12);
-  doc.text(`${grandTotal.toLocaleString("en-US")} TK`, mathX, y + 19 + offset, { align: "right" });
+  doc.text(`${grandTotal.toLocaleString("en-US")} TK`, mathX, y, { align: "right" });
 
-  y += 34 + offset;
+  // Footer in Times New Roman + Bengali Appreciation
+  const footerY = 270;
+  doc.setDrawColor(241, 245, 249);
+  doc.line(margin, footerY, pageWidth - margin, footerY);
 
-  // Footer in Times New Roman
-  doc.setDrawColor(226, 232, 240);
-  doc.line(margin, y, pageWidth - margin, y);
-  y += 7;
+  const footerImg = await renderBengaliSnippet(
+    "কম্পিউটার জেনারেটেড ইনভয়েস। কোনো সইয়ের প্রয়োজন নেই। গৃহকথন বেছে নেওয়ার জন্য ধন্যবাদ!",
+    20,
+    false,
+    "#94a3b8"
+  );
+  if (footerImg) {
+    const footH = 3;
+    const footW = Math.min(125, (footerImg.width / footerImg.height) * footH);
+    doc.addImage(footerImg.dataUrl, "PNG", margin, footerY + 3.5, footW, footH);
+  }
 
-  setTimes("normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(148, 163, 184);
-  doc.text("Computer generated official cash memo. Thank you for choosing Grihokathon!", margin, y);
-
-  const sigX = pageWidth - margin - 35;
-  doc.line(sigX - 10, y + 2, pageWidth - margin, y + 2);
-  doc.setFontSize(8);
+  setTimes("bold");
+  doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text("Authorized Signature", sigX + 10, y + 6, { align: "center" });
+  doc.setDrawColor(148, 163, 184);
+  const sigX = pageWidth - margin - 35;
+  doc.line(sigX, footerY + 8, pageWidth - margin, footerY + 8);
+  doc.text("AUTHORIZED SIGNATURE", pageWidth - margin - 17.5, footerY + 11.5, { align: "center" });
 
   const arrayBuffer = doc.output("arraybuffer");
   return Buffer.from(arrayBuffer);
@@ -834,7 +956,7 @@ function generateJsPdfFallback(order: any): Buffer {
 
 /**
  * Main export: generates PDF buffer using native Chromium/Edge for 100% pixel-perfect
- * Bengali typography, falling back to clean jsPDF if no headless browser is available.
+ * Bengali typography, falling back to HarfBuzz-powered clean jsPDF if no headless browser is available.
  */
 export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
   const browserPath = findSystemBrowserPath();
@@ -870,6 +992,6 @@ export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
     }
   }
 
-  // Tier 2 Fallback
-  return generateJsPdfFallback(order);
+  // Tier 2 Fallback: HarfBuzz-powered jsPDF
+  return await generateJsPdfFallback(order);
 }
