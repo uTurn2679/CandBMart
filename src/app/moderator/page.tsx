@@ -1401,12 +1401,12 @@ export default function ModeratorDashboard() {
                     <span>পণ্য সাবটোটাল:</span>
                     <span>{(Number(manualForm.unitPrice || 0) * Number(manualForm.quantity || 1)).toLocaleString()} ৳</span>
                   </div>
-                  {Number(manualForm.discountAmount || 0) > 0 && (
-                    <div className="flex justify-between text-emerald-700 font-bold">
-                      <span>বিশেষ ছাড় (ডিসকাউন্ট):</span>
-                      <span>-{Number(manualForm.discountAmount || 0).toLocaleString()} ৳</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between">
+                    <span>বিশেষ ছাড় (ডিসকাউন্ট):</span>
+                    <span className={Number(manualForm.discountAmount || 0) > 0 ? "text-emerald-700 font-bold" : "text-slate-600"}>
+                      {Number(manualForm.discountAmount || 0) > 0 ? `-${Number(manualForm.discountAmount || 0).toLocaleString()} ৳` : "0 ৳"}
+                    </span>
+                  </div>
                   <div className="flex justify-between text-slate-600">
                     <span>ডেলিভারি চার্জ:</span>
                     <span>+{Number(manualForm.deliveryCharge || 0).toLocaleString()} ৳</span>

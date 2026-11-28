@@ -1559,12 +1559,12 @@ export default function AdminDashboard() {
                           ৳
                         </span>
                       </div>
-                      {Number(selectedOrder.discountAmount || 0) > 0 && (
-                        <div className="flex justify-between text-emerald-600 font-black">
-                          <span>বিশেষ ছাড় (ডিসকাউন্ট):</span>
-                          <span>-{Number(selectedOrder.discountAmount).toLocaleString()} ৳</span>
-                        </div>
-                      )}
+                      <div className="flex justify-between">
+                        <span>বিশেষ ছাড় (ডিসকাউন্ট):</span>
+                        <span className={Number(selectedOrder.discountAmount || 0) > 0 ? "text-emerald-600 font-black" : "text-zinc-900 dark:text-white"}>
+                          {Number(selectedOrder.discountAmount || 0) > 0 ? `-${Number(selectedOrder.discountAmount).toLocaleString()} ৳` : "0 ৳"}
+                        </span>
+                      </div>
                       <div className="flex justify-between">
                         <span>ডেলিভারি চার্জ:</span>
                         <span className="text-zinc-900 dark:text-white">+{Number(selectedOrder.deliveryCharge || 0).toLocaleString()} ৳</span>

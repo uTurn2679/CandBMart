@@ -2,8 +2,6 @@
 
 import React, { useRef, useState, useEffect } from "react";
 import { Printer, Download, Package, MapPin, Phone, Loader2, X } from "lucide-react";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
 
 interface InvoiceModalProps {
   order: any;
@@ -15,7 +13,6 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
   const [downloading, setDownloading] = useState(false);
   const [logoBase64, setLogoBase64] = useState<string>("/logo.jpg");
 
-  // Preload logo as base64 Data URI so html2canvas never encounters CORS taint issues
   useEffect(() => {
     fetch("/logo.jpg")
       .then((res) => {
@@ -41,79 +38,28 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
   const handleDownloadPdf = async () => {
     try {
       setDownloading(true);
-
-      // 1. Primary: Use client-side html2canvas to capture the exact rendered HTML
-      // This produces 100% pixel-perfect Bengali typography, vowel signs, and styling!
-      if (invoiceRef.current) {
-        const canvas = await html2canvas(invoiceRef.current, {
-          scale: 2, // 2x DPI for crisp text
-          useCORS: true,
-          allowTaint: false,
-          backgroundColor: "#ffffff",
-          logging: false,
-          scrollX: 0,
-          scrollY: 0,
-        });
-
-        const imgData = canvas.toDataURL("image/jpeg", 0.95);
-        const pdf = new jsPDF({
-          orientation: "portrait",
-          unit: "mm",
-          format: "a4",
-        });
-
-        const pdfWidth = pdf.internal.pageSize.getWidth(); // 210mm
-        const pdfHeight = pdf.internal.pageSize.getHeight(); // 297mm
-        const imgHeight = (canvas.height * pdfWidth) / canvas.width;
-
-        if (imgHeight <= pdfHeight) {
-          pdf.addImage(imgData, "JPEG", 0, 0, pdfWidth, imgHeight);
-        } else {
-          let heightLeft = imgHeight;
-          let position = 0;
-          pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
-          heightLeft -= pdfHeight;
-          while (heightLeft > 0) {
-            position = heightLeft - imgHeight;
-            pdf.addPage();
-            pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, imgHeight);
-            heightLeft -= pdfHeight;
-          }
-        }
-
+      const identifier = order.orderNumber || order.id;
+      const res = await fetch(`/api/orders/${identifier}/pdf`);
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.style.display = "none";
+        a.href = url;
         const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
-        pdf.save(`Cash-Memo-${safeOrderNum}.pdf`);
+        a.download = `Cash-Memo-${safeOrderNum}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          window.URL.revokeObjectURL(url);
+          document.body.removeChild(a);
+        }, 150);
         return;
       }
-      throw new Error("Invoice ref not available");
-    } catch (clientErr) {
-      console.warn("Client-side canvas capture failed, trying server endpoint...", clientErr);
-
-      // 2. Server-side fallback via /api/orders/[id]/pdf
-      try {
-        const identifier = order.orderNumber || order.id;
-        const res = await fetch(`/api/orders/${identifier}/pdf`);
-        if (res.ok) {
-          const blob = await res.blob();
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.style.display = "none";
-          a.href = url;
-          const safeOrderNum = (order.orderNumber || "memo").replace(/[^a-zA-Z0-9_-]/g, "_");
-          a.download = `Cash-Memo-${safeOrderNum}.pdf`;
-          document.body.appendChild(a);
-          a.click();
-          setTimeout(() => {
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-          }, 150);
-          return;
-        }
-      } catch (serverErr) {
-        console.error("Server PDF fallback failed:", serverErr);
-      }
-
-      // 3. Ultimate fallback: open print dialog
+      throw new Error("Server PDF generation failed");
+    } catch (err) {
+      console.warn("Direct PDF download failed, using browser print fallback:", err);
+      // Fallback: browser print dialog which has native 100% perfect Bengali HarfBuzz layout
       window.print();
     } finally {
       setDownloading(false);
@@ -283,12 +229,12 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
                 <span>ডেলিভারি চার্জ:</span>
                 <span>{order.deliveryCharge === 0 ? "ফ্রি" : `${order.deliveryCharge} TK`}</span>
               </div>
-              {order.discountAmount > 0 && (
-                <div className="flex justify-between text-brand-orange">
-                  <span>ডিসকাউন্ট:</span>
-                  <span>-{order.discountAmount} TK</span>
-                </div>
-              )}
+              <div className="flex justify-between text-zinc-600">
+                <span>বিশেষ ছাড় / ডিসকাউন্ট:</span>
+                <span className={Number(order.discountAmount || 0) > 0 ? "text-emerald-600 font-black" : "text-zinc-800"}>
+                  {Number(order.discountAmount || 0) > 0 ? `-${order.discountAmount} TK` : "0 TK"}
+                </span>
+              </div>
               <div className="flex justify-between text-base font-black text-zinc-900 pt-2 border-t border-zinc-200">
                 <span>সর্বমোট প্রদেয়:</span>
                 <span className="text-brand-orange">{(order.totalAmount || 0).toLocaleString()} TK</span>

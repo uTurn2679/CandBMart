@@ -261,16 +261,10 @@ function generateCashMemoEmailHtml(order: any, payload: NotificationPayload, tra
                       <td style="padding: 4px 0; color: #64748b; font-weight: 600;">ডেলিভারি চার্জ:</td>
                       <td style="padding: 4px 0; text-align: right; font-weight: 700; color: #0f172a;">${deliveryCharge === 0 ? "ফ্রি (৳০)" : `৳${deliveryCharge.toLocaleString()}`}</td>
                     </tr>
-                    ${
-                      discount > 0
-                        ? `
                     <tr>
-                      <td style="padding: 4px 0; color: #16a34a; font-weight: 600;">কুপন ডিসকাউন্ট:</td>
-                      <td style="padding: 4px 0; text-align: right; font-weight: 700; color: #16a34a;">-৳${discount.toLocaleString()}</td>
+                      <td style="padding: 4px 0; color: #64748b; font-weight: 600;">বিশেষ ছাড় / ডিসকাউন্ট:</td>
+                      <td style="padding: 4px 0; text-align: right; font-weight: 700; color: ${discount > 0 ? '#16a34a' : '#0f172a'};">${discount > 0 ? `-৳${discount.toLocaleString()}` : "৳০"}</td>
                     </tr>
-                    `
-                        : ""
-                    }
                     <tr style="border-top: 2px solid #e2e8f0;">
                       <td style="padding: 10px 0 2px 0; font-size: 14px; font-weight: 900; color: #0f172a;">সর্বমোট প্রদেয়:</td>
                       <td style="padding: 10px 0 2px 0; font-size: 18px; font-weight: 900; color: #f48721; text-align: right;">৳${grandTotal.toLocaleString()}</td>
@@ -476,16 +470,10 @@ function generateTemplates(payload: NotificationPayload, order: any | null) {
                 <td style="padding: 3px 0; color: #64748b;">ডেলিভারি চার্জ:</td>
                 <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #0f172a;">৳${(Number(order?.deliveryCharge) || 0).toLocaleString()}</td>
               </tr>
-              ${
-                Number(order?.discountAmount) > 0
-                  ? `
               <tr>
-                <td style="padding: 3px 0; color: #16a34a;">কুপন ছাড়:</td>
-                <td style="padding: 3px 0; text-align: right; font-weight: 600; color: #16a34a;">-৳${Number(order.discountAmount).toLocaleString()}</td>
+                <td style="padding: 3px 0; color: #64748b;">বিশেষ ছাড় / ডিসকাউন্ট:</td>
+                <td style="padding: 3px 0; text-align: right; font-weight: 600; color: ${Number(order?.discountAmount || 0) > 0 ? '#16a34a' : '#0f172a'};">${Number(order?.discountAmount || 0) > 0 ? `-৳${Number(order.discountAmount).toLocaleString()}` : "৳০"}</td>
               </tr>
-              `
-                  : ""
-              }
               <tr style="border-top: 1px solid #e2e8f0;">
                 <td style="padding: 8px 0 2px 0; font-size: 13px; font-weight: 800; color: #0f172a;">সর্বমোট:</td>
                 <td style="padding: 8px 0 2px 0; font-size: 15px; font-weight: 900; color: #f48721; text-align: right;">৳${(Number(totalAmount) || Number(order?.totalAmount) || 0).toLocaleString()}</td>

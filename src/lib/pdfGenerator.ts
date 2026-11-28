@@ -24,6 +24,23 @@ function getLogoBase64(): string {
   return "";
 }
 
+// Cache for embedded Bengali TrueType font
+let cachedFontBase64: string | null = null;
+function getBengaliFontBase64(): string {
+  if (cachedFontBase64) return cachedFontBase64;
+  try {
+    const fontPath = path.join(process.cwd(), "src", "assets", "fonts", "NotoSansBengali.ttf");
+    if (fs.existsSync(fontPath)) {
+      const buffer = fs.readFileSync(fontPath);
+      cachedFontBase64 = buffer.toString("base64");
+      return cachedFontBase64;
+    }
+  } catch (e) {
+    console.error("Failed to load NotoSansBengali font for PDF:", e);
+  }
+  return "";
+}
+
 /**
  * Locate Chrome, Chromium, or Edge binary on the host system.
  */
@@ -71,6 +88,7 @@ function findSystemBrowserPath(): string | null {
  */
 function buildInvoiceHtml(order: any): string {
   const logoDataUri = getLogoBase64();
+  const bengaliFontBase64 = getBengaliFontBase64();
   const subtotal = Number(order.subtotalAmount || (Number(order.totalAmount || 0) - Number(order.deliveryCharge || 0)));
   const deliveryCharge = Number(order.deliveryCharge || 0);
   const discount = Number(order.discountAmount || 0);
@@ -114,6 +132,18 @@ function buildInvoiceHtml(order: any): string {
   <meta charset="UTF-8">
   <title>Cash-Memo-${order.orderNumber || "Invoice"}</title>
   <style>
+    ${
+      bengaliFontBase64
+        ? `
+    @font-face {
+      font-family: 'Noto Sans Bengali';
+      src: url('data:font/ttf;base64,${bengaliFontBase64}') format('truetype');
+      font-weight: 400 700;
+      font-style: normal;
+    }
+    `
+        : ""
+    }
     @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap');
     
     @page {
@@ -128,7 +158,7 @@ function buildInvoiceHtml(order: any): string {
     }
     
     body {
-      font-family: 'Hind Siliguri', 'Segoe UI', Arial, sans-serif;
+      font-family: 'Noto Sans Bengali', 'Hind Siliguri', 'Segoe UI', Arial, sans-serif;
       margin: 0;
       padding: 0;
       color: #0f172a;
@@ -452,15 +482,10 @@ function buildInvoiceHtml(order: any): string {
         <span>ডেলিভারি চার্জ (Delivery):</span>
         <span class="val">${deliveryCharge === 0 ? "ফ্রি (0 TK)" : `${deliveryCharge.toLocaleString("en-US")} TK`}</span>
       </div>
-      ${
-        discount > 0
-          ? `
-      <div class="calc-row" style="color: #16a34a;">
-        <span>ডিসকাউন্ট (Discount):</span>
-        <span class="val" style="color: #16a34a;">-${discount.toLocaleString("en-US")} TK</span>
-      </div>`
-          : ""
-      }
+      <div class="calc-row" style="${discount > 0 ? 'color: #16a34a;' : ''}">
+        <span>বিশেষ ছাড় (Discount):</span>
+        <span class="val" style="${discount > 0 ? 'color: #16a34a; font-weight: 700;' : ''}">${discount > 0 ? `-${discount.toLocaleString("en-US")} TK` : "0 TK"}</span>
+      </div>
       <div class="calc-total">
         <span class="label">সর্বমোট প্রদেয় (Grand Total):</span>
         <span class="total-amount">${grandTotal.toLocaleString("en-US")} TK</span>
@@ -669,13 +694,16 @@ function generateJsPdfFallback(order: any): Buffer {
   doc.setTextColor(15, 23, 42);
   doc.text(deliveryCharge === 0 ? "FREE (0 TK)" : `${deliveryCharge.toLocaleString("en-US")} TK`, mathX, y + 9, { align: "right" });
 
-  let offset = 0;
+  doc.setTextColor(100, 116, 139);
+  doc.text("Discount (ছাড়):", labelX, y + 14);
   if (discount > 0) {
-    offset = 5;
     doc.setTextColor(22, 163, 74);
-    doc.text("Discount:", labelX, y + 14);
     doc.text(`-${discount.toLocaleString("en-US")} TK`, mathX, y + 14, { align: "right" });
+  } else {
+    doc.setTextColor(15, 23, 42);
+    doc.text("0 TK", mathX, y + 14, { align: "right" });
   }
+  const offset = 5;
 
   doc.setDrawColor(226, 232, 240);
   doc.line(labelX, y + 13 + offset, mathX, y + 13 + offset);
@@ -730,7 +758,8 @@ export async function generateInvoicePdfBuffer(order: any): Promise<Buffer> {
       fs.writeFileSync(htmlFile, htmlContent, "utf-8");
 
       // Execute headless browser to print pixel-perfect PDF with full Bengali shaping (HarfBuzz)
-      const command = `"${browserPath}" --headless=new --no-sandbox --disable-gpu --disable-extensions --user-data-dir="${tmpDir}" --no-pdf-header-footer --print-to-pdf="${pdfFile}" "${htmlFile}"`;
+      const fileUrl = "file:///" + htmlFile.replace(/\\/g, "/");
+      const command = `"${browserPath}" --headless=new --no-sandbox --disable-gpu --disable-extensions --user-data-dir="${tmpDir}" --no-pdf-header-footer --print-to-pdf="${pdfFile}" "${fileUrl}"`;
       
       await execAsync(command, { timeout: 20000 });
 
