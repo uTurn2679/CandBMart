@@ -39,7 +39,13 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
     try {
       setDownloading(true);
       const identifier = order.orderNumber || order.id;
-      const res = await fetch(`/api/orders/${identifier}/pdf`);
+      const res = await fetch(`/api/orders/${identifier}/pdf?v=${Date.now()}`, {
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
+        },
+      });
       if (res.ok) {
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);

@@ -28,15 +28,24 @@ function getLogoBase64(): string {
 let cachedFontBase64: string | null = null;
 function getBengaliFontBase64(): string {
   if (cachedFontBase64) return cachedFontBase64;
-  try {
-    const fontPath = path.join(process.cwd(), "src", "assets", "fonts", "NotoSansBengali.ttf");
-    if (fs.existsSync(fontPath)) {
-      const buffer = fs.readFileSync(fontPath);
-      cachedFontBase64 = buffer.toString("base64");
-      return cachedFontBase64;
-    }
-  } catch (e) {
-    console.error("Failed to load NotoSansBengali font for PDF:", e);
+  const candidatePaths = [
+    path.join(process.cwd(), "public", "fonts", "NotoSansBengali.ttf"),
+    path.join(process.cwd(), "public", "NotoSansBengali.ttf"),
+    path.join(process.cwd(), "src", "assets", "fonts", "NotoSansBengali.ttf"),
+    path.resolve("public/fonts/NotoSansBengali.ttf"),
+    path.resolve("src/assets/fonts/NotoSansBengali.ttf"),
+  ];
+
+  for (const fontPath of candidatePaths) {
+    try {
+      if (fs.existsSync(fontPath)) {
+        const buffer = fs.readFileSync(fontPath);
+        if (buffer && buffer.length > 1000) {
+          cachedFontBase64 = buffer.toString("base64");
+          return cachedFontBase64;
+        }
+      }
+    } catch {}
   }
   return "";
 }
@@ -692,12 +701,20 @@ function generateJsPdfFallback(order: any): Buffer {
 
     doc.setTextColor(15, 23, 42);
     const rawProdName = String(item.productName || item.product?.name || "Product");
+    let safeName = rawProdName;
     if (hasBengali(rawProdName)) {
-      setBengali("normal");
+      if (fontBase64) {
+        setBengali("normal");
+      } else {
+        // Strip unrenderable characters if font file is missing to prevent mojibake symbols
+        const stripped = rawProdName.replace(/[\u0980-\u09FF]+/g, "").replace(/\s+/g, " ").trim();
+        safeName = stripped || rawProdName;
+        setTimes("normal");
+      }
     } else {
       setTimes("normal");
     }
-    const prodNameLines = doc.splitTextToSize(rawProdName, 78);
+    const prodNameLines = doc.splitTextToSize(safeName, 78);
     doc.text(prodNameLines[0] || "", colX.item, rowY);
 
     doc.setTextColor(100, 116, 139);
