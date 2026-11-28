@@ -70,9 +70,14 @@ export default function AdminDashboard() {
   const [courierSearchPhone, setCourierSearchPhone] = useState("");
   const [activeCourierModalPhone, setActiveCourierModalPhone] = useState<string | null>(null);
   // Custom discount for bargaining / negotiated price
-  const [showDiscountInput, setShowDiscountInput] = useState(false);
-  const [customDiscountInput, setCustomDiscountInput] = useState("");
+  const [customDiscountInput, setCustomDiscountInput] = useState("0");
   const [updatingDiscount, setUpdatingDiscount] = useState(false);
+
+  useEffect(() => {
+    if (selectedOrder) {
+      setCustomDiscountInput(String(selectedOrder.discountAmount ?? 0));
+    }
+  }, [selectedOrder?.id]);
 
   // Coupon Tab states
   const [coupons, setCoupons] = useState<any[]>([]);
@@ -432,7 +437,6 @@ export default function AdminDashboard() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setShowDiscountInput(false);
         loadOrders();
         setSelectedOrder((prev: any) => {
           if (!prev) return null;
@@ -1503,50 +1507,41 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* Financial Breakdown & Customer Special Discount */}
-                  <div className="bg-zinc-50 dark:bg-zinc-950 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-900 space-y-2.5">
+                  <div className="bg-zinc-50 dark:bg-zinc-950 p-3.5 rounded-2xl border border-zinc-100 dark:border-zinc-900 space-y-3">
                     <div className="flex justify-between items-center">
                       <span className="text-[10px] font-black uppercase text-zinc-400 tracking-wider">হিসাব ও ছাড় (Discount)</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowDiscountInput(!showDiscountInput);
-                          setCustomDiscountInput(String(selectedOrder.discountAmount || ""));
-                        }}
-                        className="text-brand-orange hover:underline font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-                      >
-                        <Tag size={12} />
-                        <span>{showDiscountInput ? "বন্ধ করুন" : "ছাড় / ডিসকাউন্ট পরিবর্তন"}</span>
-                      </button>
                     </div>
 
-                    {showDiscountInput && (
-                      <div className="p-3 bg-orange-50/80 dark:bg-orange-950/20 rounded-xl border border-orange-200/60 dark:border-orange-900/40 space-y-2">
-                        <label className="block text-[11px] font-bold text-orange-900 dark:text-orange-200">
-                          কাস্টমার বিশেষ ছাড় / ডিসকাউন্ট (টাকা):
-                        </label>
-                        <div className="flex gap-2">
+                    {/* Direct Text Box for Discount (Always Visible) */}
+                    <div className="p-3 bg-orange-50/80 dark:bg-orange-950/20 rounded-xl border border-orange-200/60 dark:border-orange-900/40 space-y-2">
+                      <label className="block text-[11px] font-bold text-orange-900 dark:text-orange-200">
+                        বিশেষ ছাড় / ডিসকাউন্ট (টাকা):
+                      </label>
+                      <div className="flex gap-2">
+                        <div className="relative flex-1">
                           <input
                             type="number"
                             min="0"
-                            placeholder="e.g. 100"
+                            placeholder="0"
                             value={customDiscountInput}
                             onChange={(e) => setCustomDiscountInput(e.target.value)}
-                            className="flex-1 bg-white dark:bg-zinc-900 border border-orange-200 dark:border-orange-800 rounded-lg p-2 text-xs font-bold outline-none focus:border-brand-orange"
+                            className="w-full bg-white dark:bg-zinc-900 border border-orange-200 dark:border-orange-800 rounded-lg py-2 pl-3 pr-7 text-xs font-bold outline-none focus:border-brand-orange"
                           />
-                          <button
-                            type="button"
-                            onClick={() => handleApplyCustomDiscount(selectedOrder.id)}
-                            disabled={updatingDiscount}
-                            className="bg-brand-orange hover:bg-brand-orange/90 text-white text-xs font-bold px-3 py-2 rounded-lg transition disabled:opacity-50 cursor-pointer"
-                          >
-                            {updatingDiscount ? "সেভ হচ্ছে..." : "সেভ করুন"}
-                          </button>
+                          <span className="absolute right-2.5 top-2 text-xs text-zinc-400 font-bold">৳</span>
                         </div>
-                        <p className="text-[10px] text-zinc-500">
-                          * কাস্টমারের সাথে রফা করা কম মূল্যের পার্থক্য এখানে লিখুন। ক্যাশ মেমো ও স্টেডফাস্ট COD-তে এই ছাড় স্বয়ংক্রিয়ভাবে বাদ যাবে।
-                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyCustomDiscount(selectedOrder.id)}
+                          disabled={updatingDiscount}
+                          className="bg-brand-orange hover:bg-brand-orange/90 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition disabled:opacity-50 cursor-pointer shadow-sm"
+                        >
+                          {updatingDiscount ? "সেভ হচ্ছে..." : "সেভ করুন"}
+                        </button>
                       </div>
-                    )}
+                      <p className="text-[10px] text-zinc-500">
+                        * কাস্টমারের সাথে রফা করা ছাড়ের পরিমাণ লিখুন (ডিফল্ট 0)। ক্যাশ মেমো ও স্টেডফাস্ট COD-তে এই ছাড় স্বয়ংক্রিয়ভাবে বাদ যাবে।
+                      </p>
+                    </div>
 
                     <div className="space-y-1.5 text-xs font-bold text-zinc-600 dark:text-zinc-400">
                       <div className="flex justify-between">
