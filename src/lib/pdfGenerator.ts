@@ -539,9 +539,13 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
 
   const fontBase64 = getBengaliFontBase64();
   if (fontBase64) {
-    doc.addFileToVFS("NotoSansBengali.ttf", fontBase64);
-    doc.addFont("NotoSansBengali.ttf", "NotoSansBengali", "normal");
-    doc.addFont("NotoSansBengali.ttf", "NotoSansBengali", "bold");
+    try {
+      doc.addFileToVFS("NotoSansBengali.ttf", fontBase64);
+      doc.addFont("NotoSansBengali.ttf", "NotoSansBengali", "normal", "Identity-H");
+      doc.addFont("NotoSansBengali.ttf", "NotoSansBengali", "bold", "Identity-H");
+    } catch (fontErr) {
+      console.warn("Failed to register Bengali font in jsPDF:", fontErr);
+    }
   }
 
   function hasBengali(str: any): boolean {
@@ -554,7 +558,7 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
 
   function setBengali(weight: "normal" | "bold" = "normal") {
     if (fontBase64) {
-      doc.setFont("NotoSansBengali", weight === "bold" ? "bold" : "normal");
+      doc.setFont("NotoSansBengali", "normal");
     } else {
       doc.setFont("times", weight === "bold" ? "bold" : "normal");
     }
@@ -737,24 +741,37 @@ async function generateJsPdfFallback(order: any): Promise<Buffer> {
 
     // Render Product Name: Line 1 Bengali / Primary, Line 2 English (if available)
     const maxItemWidth = colX.variant - colX.item - 4;
-    if (hasBengali(bnPart)) {
-      setBengali("bold");
+    if (fontBase64 && hasBengali(bnPart)) {
+      setBengali("normal");
       doc.setFontSize(9);
       doc.setTextColor(15, 23, 42);
       doc.text(bnPart, colX.item, rowY, { maxWidth: maxItemWidth });
+      if (enPart) {
+        setTimes("normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(enPart, colX.item, rowY + 4, { maxWidth: maxItemWidth });
+        rowHeight = 11.5;
+      }
+    } else if (hasBengali(bnPart) && !fontBase64) {
+      // If font is unavailable, display clean English title so boxes never appear
+      const safeTitle = enPart ? enPart.replace(/[()]/g, "").trim() : "Grihokathon Order Item";
+      setTimes("bold");
+      doc.setFontSize(9);
+      doc.setTextColor(15, 23, 42);
+      doc.text(safeTitle, colX.item, rowY, { maxWidth: maxItemWidth });
     } else {
       setTimes("bold");
       doc.setFontSize(9);
       doc.setTextColor(15, 23, 42);
       doc.text(bnPart, colX.item, rowY, { maxWidth: maxItemWidth });
-    }
-
-    if (enPart) {
-      setTimes("normal");
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text(enPart, colX.item, rowY + 4, { maxWidth: maxItemWidth });
-      rowHeight = 11.5;
+      if (enPart) {
+        setTimes("normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(enPart, colX.item, rowY + 4, { maxWidth: maxItemWidth });
+        rowHeight = 11.5;
+      }
     }
 
     // Variant

@@ -37,17 +37,95 @@ export async function GET(request: Request) {
       select: {
         id: true,
         orderNumber: true,
+        customerName: true,
+        customerPhone: true,
         orderStatus: true,
+        paymentStatus: true,
         totalAmount: true,
+        deliveryAddress: true,
         createdAt: true,
+        trackingHistory: {
+          select: { status: true, notes: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        },
+        items: {
+          select: { productName: true, quantity: true, unitPrice: true, totalPrice: true },
+        },
       },
       orderBy: { createdAt: "desc" },
     });
 
+    // Helper to identify cancelled or returned parcels across all naming conventions
+    const isCancelledOrReturned = (status: string, notes: string = "") => {
+      const s = String(status || "").toUpperCase();
+      const n = String(notes || "").toLowerCase();
+      return (
+        s === "CANCELLED" ||
+        s === "RETURNED" ||
+        s === "RETURN" ||
+        s === "FAILED" ||
+        s === "DELIVERY_FAILED" ||
+        s === "REJECTED" ||
+        n.includes("return") ||
+        n.includes("cancelled") ||
+        n.includes("ফেরত") ||
+        n.includes("বাতিল") ||
+        n.includes("রিসিভ করেনি") ||
+        n.includes("গ্রহণ করেনি")
+      );
+    };
+
+    const isDelivered = (status: string) => {
+      return String(status || "").toUpperCase() === "DELIVERED";
+    };
+
     const internalTotal = internalOrders.length;
-    const internalDelivered = internalOrders.filter((o) => o.orderStatus === "DELIVERED").length;
-    const internalCancelled = internalOrders.filter((o) => o.orderStatus === "CANCELLED").length;
+    const internalDelivered = internalOrders.filter((o) => isDelivered(o.orderStatus)).length;
+    const internalCancelled = internalOrders.filter((o) => {
+      const trackingNotes = (o.trackingHistory || []).map((t) => t.notes).join(" ");
+      return isCancelledOrReturned(o.orderStatus, trackingNotes);
+    }).length;
     const internalPending = internalTotal - internalDelivered - internalCancelled;
+
+    // Check for any order in transit / shipped that has not been delivered for 4+ days
+    const longPendingOrders = internalOrders.filter((o) => {
+      const s = String(o.orderStatus || "").toUpperCase();
+      if (s === "SHIPPED" || s === "PROCESSING") {
+        const daysAgo = Math.floor((Date.now() - new Date(o.createdAt).getTime()) / (1000 * 60 * 60 * 24));
+        return daysAgo >= 4;
+      }
+      return false;
+    });
+
+    // Formatted internal order list for detailed UI inspection and 1-click return marking
+    const formattedInternalOrders = internalOrders.map((o) => {
+      const trackingNotes = (o.trackingHistory || []).map((t) => t.notes || "").join(" ");
+      const isRet = isCancelledOrReturned(o.orderStatus, trackingNotes);
+      const isDel = isDelivered(o.orderStatus);
+      const daysAgo = Math.floor((Date.now() - new Date(o.createdAt).getTime()) / (1000 * 60 * 60 * 24));
+      const s = String(o.orderStatus || "").toUpperCase();
+      const isLongShipped = (s === "SHIPPED" || s === "PROCESSING") && daysAgo >= 4;
+
+      const itemsSummary = (o.items || [])
+        .map((it) => `${it.productName} (x${it.quantity})`)
+        .join(", ");
+
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        createdAt: o.createdAt,
+        totalAmount: o.totalAmount,
+        orderStatus: o.orderStatus,
+        paymentStatus: o.paymentStatus,
+        deliveryAddress: o.deliveryAddress,
+        itemsSummary: itemsSummary || "পণ্য বিবরণ নেই",
+        isReturn: isRet,
+        isDelivered: isDel,
+        isLongShipped,
+        daysAgo,
+        trackingNotes,
+      };
+    });
 
     // 2. Fetch Steadfast Courier API Settings
     const settings = await prisma.systemSetting.findMany({
@@ -174,6 +252,11 @@ export async function GET(request: Request) {
       riskColor = "emerald";
     }
 
+    // If customer has unreceived long pending orders, append helpful warning
+    if (longPendingOrders.length > 0) {
+      recommendation += ` (সতর্কতা: এই গ্রাহকের ${longPendingOrders.length} টি অর্ডার অনেকদিন ধরে কুরিয়ারে আছে কিন্তু ডেলিভার্ড হয়নি। পণ্য রিসিভ না করে থাকলে 'পণ্য রিসিভ করেনি' বাটনে ক্লিক করে রিটার্ন মার্ক করুন)`;
+    }
+
     return NextResponse.json({
       success: true,
       phone,
@@ -181,6 +264,7 @@ export async function GET(request: Request) {
       riskTitle,
       riskColor,
       recommendation,
+      internalOrders: formattedInternalOrders,
       stats: {
         totalParcels: allParcelsTotal,
         deliveredParcels: completedDelivered,

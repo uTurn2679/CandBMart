@@ -14,12 +14,29 @@ import {
   ShoppingBag,
 } from "lucide-react";
 
+export interface InternalOrderRecord {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  totalAmount: number;
+  orderStatus: string;
+  paymentStatus: string;
+  deliveryAddress?: string;
+  itemsSummary: string;
+  isReturn: boolean;
+  isDelivered: boolean;
+  isLongShipped: boolean;
+  daysAgo: number;
+  trackingNotes?: string;
+}
+
 export interface CourierCheckData {
   phone: string;
   riskLevel: "SAFE" | "MODERATE" | "HIGH_RISK" | "NEW" | "NORMAL";
   riskTitle: string;
   riskColor: "emerald" | "amber" | "rose" | "blue";
   recommendation: string;
+  internalOrders?: InternalOrderRecord[];
   stats: {
     totalParcels: number;
     deliveredParcels: number;
@@ -55,6 +72,7 @@ export default function CourierCheckWidget({
   const [data, setData] = useState<CourierCheckData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [markingId, setMarkingId] = useState<string | null>(null);
 
   const checkCourierRecord = async () => {
     if (!phone) return;
@@ -72,6 +90,36 @@ export default function CourierCheckWidget({
       setError("সার্ভার ত্রুটি। আবার চেষ্টা করুন।");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleMarkAsReturned = async (orderId: string, orderNumber: string) => {
+    if (
+      !confirm(
+        `অর্ডার #${orderNumber} কি কাস্টমার রিসিভ করেনি?\n\nএটিকে 'ক্যানসেল / রিটার্ন' হিসেবে মার্ক করতে নিশ্চিত করুন। এর ফলে গ্রাহকের কুরিয়ার প্রোফাইলে রিটার্ন যোগ হবে।`
+      )
+    ) {
+      return;
+    }
+    try {
+      setMarkingId(orderId);
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderStatus: "CANCELLED",
+          notes: "কাস্টমার পণ্য রিসিভ করেনি (ডেলিভারি ব্যর্থ / রিটার্ন)",
+        }),
+      });
+      if (res.ok) {
+        await checkCourierRecord();
+      } else {
+        alert("স্ট্যাটাস আপডেট করতে সমস্যা হয়েছে।");
+      }
+    } catch {
+      alert("সার্ভার ত্রুটি। আবার চেষ্টা করুন।");
+    } finally {
+      setMarkingId(null);
     }
   };
 
@@ -212,7 +260,117 @@ export default function CourierCheckWidget({
         </p>
       </div>
 
-      {/* Steadfast API Key Warning if Invalid or Unset */}
+      {/* Internal Order & Parcel Return History Breakdown */}
+      {data.internalOrders && data.internalOrders.length > 0 && (
+        <div className="space-y-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800">
+          <div className="flex items-center justify-between">
+            <h5 className="text-[11px] font-black text-zinc-900 dark:text-white flex items-center gap-1.5">
+              <ShoppingBag size={13} className="text-brand-orange" />
+              <span>এই নম্বরের অর্ডার ও পার্সেল হিস্ট্রি ({data.internalOrders.length} টি)</span>
+            </h5>
+            <span className="text-[10px] font-bold text-zinc-400">
+              {stats.cancelledParcels > 0 ? (
+                <span className="text-rose-600 font-extrabold">{stats.cancelledParcels} টি রিটার্ন রেকর্ড</span>
+              ) : (
+                "এখনো কোনো রিটার্ন নেই"
+              )}
+            </span>
+          </div>
+
+          <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+            {data.internalOrders.map((ord) => {
+              const dateStr = ord.createdAt
+                ? new Date(ord.createdAt).toLocaleDateString("bn-BD", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })
+                : "N/A";
+
+              return (
+                <div
+                  key={ord.id}
+                  className={`p-2.5 rounded-xl border text-xs transition ${
+                    ord.isReturn
+                      ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60"
+                      : ord.isDelivered
+                      ? "bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60"
+                      : ord.isLongShipped
+                      ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-900/60"
+                      : "bg-white/90 dark:bg-zinc-900 border-zinc-200/70 dark:border-zinc-800"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 font-bold text-zinc-900 dark:text-white">
+                      <span className="text-[11px] font-black">#{ord.orderNumber}</span>
+                      <span className="text-[10px] text-zinc-400 font-normal">({dateStr})</span>
+                    </div>
+
+                    {/* Status Badge */}
+                    <div>
+                      {ord.isReturn ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white flex items-center gap-1">
+                          <XCircle size={11} /> পণ্য গ্রহণ করেনি (রিটার্ন)
+                        </span>
+                      ) : ord.isDelivered ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white flex items-center gap-1">
+                          <CheckCircle2 size={11} /> সফল ডেলিভারি
+                        </span>
+                      ) : ord.isLongShipped ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white flex items-center gap-1">
+                          <Truck size={11} /> কুরিয়ারে আছে ({ord.daysAgo} দিন পার)
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                          {ord.orderStatus}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Items and Amount */}
+                  <div className="mt-1 text-[11px] text-zinc-600 dark:text-zinc-400 flex items-center justify-between">
+                    <span className="truncate max-w-[240px] font-medium" title={ord.itemsSummary}>
+                      {ord.itemsSummary}
+                    </span>
+                    <span className="font-black text-zinc-800 dark:text-zinc-200 shrink-0">
+                      {(ord.totalAmount || 0).toLocaleString()} ৳
+                    </span>
+                  </div>
+
+                  {/* Quick Action Button to Mark as Unreceived/Returned */}
+                  {!ord.isReturn && !ord.isDelivered && (
+                    <div className="mt-2 pt-1.5 border-t border-zinc-200/60 dark:border-zinc-800 flex items-center justify-between gap-2">
+                      <span className="text-[10px] text-zinc-500 font-medium">
+                        কাস্টমার যদি এই পার্সেল রিসিভ না করে থাকে:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleMarkAsReturned(ord.id, ord.orderNumber)}
+                        disabled={markingId === ord.id}
+                        className="text-[10px] font-black px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1 transition shadow-sm disabled:opacity-50 shrink-0"
+                        title="এই অর্ডারটিকে রিটার্ন / বাতিল হিসেবে মার্ক করুন"
+                      >
+                        {markingId === ord.id ? (
+                          <>
+                            <RefreshCw size={10} className="animate-spin" />
+                            <span>আপডেট হচ্ছে...</span>
+                          </>
+                        ) : (
+                          <>
+                            <XCircle size={10} />
+                            <span>❌ পণ্য রিসিভ করেনি (রিটার্ন মার্ক করুন)</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {couriers.steadfast.error && (
         <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 space-y-1">
           <div className="flex items-center gap-1.5 font-black text-amber-800 dark:text-amber-300">
