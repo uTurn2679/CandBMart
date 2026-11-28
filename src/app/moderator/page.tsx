@@ -733,29 +733,49 @@ export default function ModeratorDashboard() {
 
                             {/* Status Selector */}
                             <td className="py-3.5 px-4">
-                              <select
-                                value={order.orderStatus}
-                                disabled={updatingOrderId === order.id}
-                                onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                                className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border focus:outline-none transition-colors ${
-                                  order.orderStatus === "DELIVERED"
-                                    ? "bg-emerald-50 border-emerald-300 text-emerald-800"
-                                    : order.orderStatus === "CANCELLED"
-                                    ? "bg-rose-50 border-rose-300 text-rose-800"
-                                    : order.orderStatus === "SHIPPED"
-                                    ? "bg-indigo-50 border-indigo-300 text-indigo-800"
-                                    : order.orderStatus === "PROCESSING"
-                                    ? "bg-blue-50 border-blue-300 text-blue-800"
-                                    : "bg-amber-50 border-amber-300 text-amber-800"
-                                }`}
-                              >
-                                <option value="PENDING">পেন্ডিং (PENDING)</option>
-                                <option value="PROCESSING">প্রসেসিং (PROCESSING)</option>
-                                <option value="SHIPPED">শিপড (SHIPPED)</option>
-                                <option value="DELIVERED">ডেলিভারড (DELIVERED)</option>
-                                <option value="CANCELLED">বাতিল (CANCELLED)</option>
-                                <option value="RETURNED">রিটার্ন (RETURNED)</option>
-                              </select>
+                              {order.orderStatus === "PENDING" || order.orderStatus === "PROCESSING" ? (
+                                <select
+                                  value={order.orderStatus}
+                                  disabled={updatingOrderId === order.id}
+                                  onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border focus:outline-none transition-colors ${
+                                    order.orderStatus === "PROCESSING"
+                                      ? "bg-blue-50 border-blue-300 text-blue-800"
+                                      : "bg-amber-50 border-amber-300 text-amber-800"
+                                  }`}
+                                >
+                                  <option value="PENDING">পেন্ডিং (PENDING)</option>
+                                  <option value="PROCESSING">কনফার্ম ও প্রসেসিং (PROCESSING)</option>
+                                  <option value="CANCELLED">✕ বাতিল করুন (CANCEL)</option>
+                                </select>
+                              ) : (
+                                <div className="flex flex-col gap-0.5">
+                                  <span
+                                    className={`inline-block text-xs font-bold px-2.5 py-1 rounded-lg border text-center ${
+                                      order.orderStatus === "DELIVERED"
+                                        ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                                        : order.orderStatus === "CANCELLED"
+                                        ? "bg-rose-50 border-rose-300 text-rose-800"
+                                        : order.orderStatus === "SHIPPED"
+                                        ? "bg-indigo-50 border-indigo-300 text-indigo-800"
+                                        : "bg-slate-50 border-slate-300 text-slate-800"
+                                    }`}
+                                  >
+                                    {order.orderStatus === "SHIPPED"
+                                      ? "শিপড (Steadfast)"
+                                      : order.orderStatus === "DELIVERED"
+                                      ? "ডেলিভারড (স্বয়ংক্রিয়)"
+                                      : order.orderStatus === "CANCELLED"
+                                      ? "বাতিল"
+                                      : order.orderStatus}
+                                  </span>
+                                  {(order.orderStatus === "SHIPPED" || order.orderStatus === "DELIVERED") && (
+                                    <span className="text-[9px] text-zinc-400 font-medium text-center">
+                                      Steadfast অটো-ট্র্যাক
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </td>
 
                             {/* Moderator Tag */}

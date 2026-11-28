@@ -119,13 +119,20 @@ function buildInvoiceHtml(order: any): string {
       const unitPrice = Number(item.unitPrice || 0);
       const qty = Number(item.quantity || 1);
       const totalPrice = Number(item.totalPrice || unitPrice * qty);
-      const prodName = String(item.productName || item.product?.name || "Product");
       const variantName = String(item.variantName || item.variant?.variantName || "Standard");
+      const rawName = String(item.productName || item.product?.name || "Product").trim();
+      const parenMatch = rawName.match(/^(.*?)\s*(\([a-zA-Z0-9\s.,\-_&'"]+\))\s*$/);
+      const bnName = parenMatch ? parenMatch[1].trim() : rawName;
+      const enName = parenMatch ? parenMatch[2].trim() : null;
+
+      const nameHtml = enName
+        ? `<div>${bnName}</div><div style="font-size: 11px; color: #64748b; font-family: 'Times New Roman', Times, serif; font-weight: normal; margin-top: 2px;">${enName}</div>`
+        : bnName;
 
       return `
         <tr style="border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 10px 8px; color: #64748b; font-size: 12px;">${idx + 1}</td>
-          <td style="padding: 10px 8px; font-weight: 600; color: #0f172a; font-size: 13px;">${prodName}</td>
+          <td style="padding: 10px 8px; font-weight: 600; color: #0f172a; font-size: 13px;">${nameHtml}</td>
           <td style="padding: 10px 8px; color: #64748b; font-size: 12px;">${variantName}</td>
           <td style="padding: 10px 8px; text-align: center; font-weight: 600; color: #0f172a; font-size: 13px;">${qty}</td>
           <td style="padding: 10px 8px; text-align: right; color: #334155; font-size: 12px;">${unitPrice.toLocaleString("en-US")} TK</td>
@@ -700,23 +707,44 @@ function generateJsPdfFallback(order: any): Buffer {
     doc.text(String(i + 1), colX.idx, rowY);
 
     doc.setTextColor(15, 23, 42);
-    const rawProdName = String(item.productName || item.product?.name || "Product");
-    let safeName = rawProdName;
-    if (hasBengali(rawProdName)) {
-      if (fontBase64) {
-        setBengali("normal");
-      } else {
-        // Strip unrenderable characters if font file is missing to prevent mojibake symbols
-        const stripped = rawProdName.replace(/[\u0980-\u09FF]+/g, "").replace(/\s+/g, " ").trim();
-        safeName = stripped || rawProdName;
-        setTimes("normal");
+    // Safe & clean bilingual product name rendering (Bengali in Unicode UTF-8, English in Times New Roman)
+    const rawProdName = String(item.productName || item.product?.name || "Product").trim();
+    
+    // Check if name has bilingual pattern: e.g. "স্বর্ন সূতা পর্দা  (  Sorno Sota Porda ) "
+    const parenMatch = rawProdName.match(/^(.*?)\s*(\([a-zA-Z0-9\s.,\-_&'"]+\))\s*$/);
+    const linesToPrint: { text: string; isBengali: boolean; isEnglish: boolean }[] = [];
+
+    if (parenMatch) {
+      const bnPart = parenMatch[1].trim();
+      const enPart = parenMatch[2].trim();
+      if (bnPart) {
+        linesToPrint.push({ text: bnPart, isBengali: hasBengali(bnPart), isEnglish: false });
+      }
+      if (enPart) {
+        linesToPrint.push({ text: enPart, isBengali: false, isEnglish: true });
       }
     } else {
-      setTimes("normal");
+      const isBn = hasBengali(rawProdName);
+      if (isBn && fontBase64) {
+        setBengali("normal");
+      } else {
+        setTimes("normal");
+      }
+      const splitLines = doc.splitTextToSize(rawProdName, 78);
+      splitLines.slice(0, 3).forEach((line: string) => {
+        linesToPrint.push({ text: line, isBengali: isBn, isEnglish: !isBn });
+      });
     }
-    const prodNameLines = doc.splitTextToSize(safeName, 78);
-    prodNameLines.slice(0, 2).forEach((line: string, lineIdx: number) => {
-      doc.text(line, colX.item, rowY + lineIdx * 4);
+
+    linesToPrint.forEach((lineObj, lineIdx) => {
+      if (lineObj.isBengali && fontBase64) {
+        setBengali("normal");
+        doc.setTextColor(15, 23, 42);
+      } else {
+        setTimes(lineObj.isEnglish ? "normal" : "bold");
+        doc.setTextColor(lineObj.isEnglish ? 100 : 15, lineObj.isEnglish ? 116 : 23, lineObj.isEnglish ? 139 : 42);
+      }
+      doc.text(lineObj.text, colX.item, rowY + lineIdx * 4.5);
     });
 
     doc.setTextColor(100, 116, 139);
@@ -729,7 +757,8 @@ function generateJsPdfFallback(order: any): Buffer {
     doc.text(`${unitPrice.toLocaleString("en-US")} TK`, colX.unitPrice, rowY, { align: "right" });
     doc.text(`${totalPrice.toLocaleString("en-US")} TK`, colX.totalPrice, rowY, { align: "right" });
 
-    y += prodNameLines.length > 1 ? 12 : 8;
+    const rowHeight = Math.max(9, linesToPrint.length * 5 + 3);
+    y += rowHeight;
     doc.setDrawColor(241, 245, 249);
     doc.line(margin, y, pageWidth - margin, y);
   });

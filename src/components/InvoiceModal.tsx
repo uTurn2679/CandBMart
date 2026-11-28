@@ -86,15 +86,15 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
           </div>
           
           <div className="flex flex-wrap items-center gap-2">
-            {/* Print Button */}
+            {/* Native Vector Print / Save as PDF Button */}
             <button
               onClick={handlePrint}
               type="button"
-              className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer border border-zinc-700"
-              title="প্রিন্ট প্রিভিউ ওপেন করুন"
+              className="flex items-center gap-1.5 bg-brand-orange hover:bg-brand-orange/90 active:scale-95 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-md shadow-brand-orange/20 transition cursor-pointer"
+              title="১০০% নিখুঁত ভেক্টর বাংলা ও Times New Roman ফন্টে প্রিন্ট বা PDF হিসেবে সেভ করুন"
             >
-              <Printer size={14} className="text-zinc-300" />
-              <span>প্রিন্ট করুন</span>
+              <Printer size={14} />
+              <span>প্রিন্ট / সেভ PDF (নিখুঁত কোয়ালিটি)</span>
             </button>
 
             {/* Direct PDF Download Button */}
@@ -102,7 +102,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
               onClick={handleDownloadPdf}
               disabled={downloading}
               type="button"
-              className="flex items-center gap-1.5 bg-brand-orange hover:bg-brand-orange/90 active:scale-95 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-md shadow-brand-orange/20 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-200 text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer border border-zinc-700 disabled:opacity-60 disabled:cursor-not-allowed"
               title="ক্যাশ মেমো সরাসরি PDF ফাইল হিসেবে ডাউনলোড করুন"
             >
               {downloading ? (
@@ -113,7 +113,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
               ) : (
                 <>
                   <Download size={14} />
-                  <span>PDF ডাউনলোড</span>
+                  <span>সরাসরি PDF ডাউনলোড</span>
                 </>
               )}
             </button>
@@ -210,15 +210,25 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 text-xs font-semibold">
-                {order.items?.map((item: any) => (
-                  <tr key={item.id}>
-                    <td className="py-3 px-2 font-bold text-zinc-900">{item.productName}</td>
-                    <td className="py-3 px-2 text-zinc-500">{item.variantName || "Standard"}</td>
-                    <td className="py-3 px-2 text-center font-bold text-zinc-800">{item.quantity}</td>
-                    <td className="py-3 px-2 text-right text-zinc-700">{(item.unitPrice || 0).toLocaleString()} TK</td>
-                    <td className="py-3 px-2 text-right font-black text-zinc-900">{(item.totalPrice || 0).toLocaleString()} TK</td>
-                  </tr>
-                ))}
+                {order.items?.map((item: any) => {
+                  const rawName = String(item.productName || item.product?.name || "Product").trim();
+                  const parenMatch = rawName.match(/^(.*?)\s*(\([a-zA-Z0-9\s.,\-_&'"]+\))\s*$/);
+                  const bnName = parenMatch ? parenMatch[1].trim() : rawName;
+                  const enName = parenMatch ? parenMatch[2].trim() : null;
+
+                  return (
+                    <tr key={item.id}>
+                      <td className="py-3 px-2 font-bold text-zinc-900">
+                        <div>{bnName}</div>
+                        {enName && <div className="text-[11px] text-zinc-500 font-semibold mt-0.5">{enName}</div>}
+                      </td>
+                      <td className="py-3 px-2 text-zinc-500">{item.variantName || "Standard"}</td>
+                      <td className="py-3 px-2 text-center font-bold text-zinc-800">{item.quantity}</td>
+                      <td className="py-3 px-2 text-right text-zinc-700">{(item.unitPrice || 0).toLocaleString()} TK</td>
+                      <td className="py-3 px-2 text-right font-black text-zinc-900">{(item.totalPrice || 0).toLocaleString()} TK</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
