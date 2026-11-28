@@ -158,7 +158,7 @@ function buildInvoiceHtml(order: any): string {
     }
     
     body {
-      font-family: 'Noto Sans Bengali', 'Hind Siliguri', 'Segoe UI', Arial, sans-serif;
+      font-family: 'Times New Roman', 'Noto Sans Bengali', Times, 'Hind Siliguri', serif;
       margin: 0;
       padding: 0;
       color: #0f172a;
@@ -508,8 +508,8 @@ function buildInvoiceHtml(order: any): string {
 }
 
 /**
- * Fallback: Pure jsPDF generator with clean English / bilingual labels
- * Prevents missing characters or broken vowels when Chromium/Edge is not installed.
+ * Fallback: Pure jsPDF generator with Times New Roman for English and Noto Sans Bengali for Unicode UTF-8
+ * Prevents missing characters or broken vowels across all devices and server environments.
  */
 function generateJsPdfFallback(order: any): Buffer {
   const doc = new jsPDF({
@@ -517,6 +517,39 @@ function generateJsPdfFallback(order: any): Buffer {
     unit: "mm",
     format: "a4",
   });
+
+  const fontBase64 = getBengaliFontBase64();
+  if (fontBase64) {
+    doc.addFileToVFS("NotoSansBengali.ttf", fontBase64);
+    doc.addFont("NotoSansBengali.ttf", "NotoSansBengali", "normal");
+    doc.addFont("NotoSansBengali.ttf", "NotoSansBengali", "bold");
+  }
+
+  function hasBengali(str: any): boolean {
+    return /[\u0980-\u09FF]/.test(String(str || ""));
+  }
+
+  function setTimes(weight: "normal" | "bold" = "normal") {
+    doc.setFont("times", weight === "bold" ? "bold" : "normal");
+  }
+
+  function setBengali(weight: "normal" | "bold" = "normal") {
+    if (fontBase64) {
+      doc.setFont("NotoSansBengali", weight === "bold" ? "bold" : "normal");
+    } else {
+      doc.setFont("times", weight === "bold" ? "bold" : "normal");
+    }
+  }
+
+  function printSmart(text: any, x: number, y: number, options: any = {}, weight: "normal" | "bold" = "normal") {
+    const s = String(text || "");
+    if (hasBengali(s)) {
+      setBengali(weight);
+    } else {
+      setTimes(weight);
+    }
+    doc.text(s, x, y, options);
+  }
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
@@ -527,8 +560,8 @@ function generateJsPdfFallback(order: any): Buffer {
   doc.rect(margin, y, pageWidth - margin * 2, 3, "F");
   y += 9;
 
-  // Company Info
-  doc.setFont("helvetica", "bold");
+  // Company Info in Times New Roman Bold
+  setTimes("bold");
   doc.setFontSize(18);
   doc.setTextColor(15, 23, 42);
   doc.text("Grihokathon (Ghar Sajate Apnar Sathe)", margin, y);
@@ -541,13 +574,13 @@ function generateJsPdfFallback(order: any): Buffer {
   doc.text("INVOICE / CASH MEMO", pageWidth - margin - 26, y - 0.5, { align: "center" });
 
   y += 5.5;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  setTimes("normal");
+  doc.setFontSize(9.5);
   doc.setTextColor(100, 116, 139);
   doc.text("Hotline: +880 1804-914606 | Dhaka, Bangladesh", margin, y);
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
+  setTimes("bold");
+  doc.setFontSize(10.5);
   doc.setTextColor(15, 23, 42);
   doc.text(`#${order.orderNumber || "MEMO"}`, pageWidth - margin, y, { align: "right" });
 
@@ -555,14 +588,14 @@ function generateJsPdfFallback(order: any): Buffer {
   const dateStr = order.createdAt
     ? new Date(order.createdAt).toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" })
     : new Date().toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
+  setTimes("normal");
+  doc.setFontSize(9);
   doc.setTextColor(100, 116, 139);
   doc.text(`Date: ${dateStr}`, pageWidth - margin, y, { align: "right" });
 
   y += 4.5;
   doc.setTextColor(22, 163, 74);
-  doc.setFont("helvetica", "bold");
+  setTimes("bold");
   doc.text(`Status: ${order.orderStatus || "CONFIRMED"}`, pageWidth - margin, y, { align: "right" });
 
   y += 7;
@@ -579,38 +612,42 @@ function generateJsPdfFallback(order: any): Buffer {
   const midX = margin + (pageWidth - margin * 2) / 2;
 
   // Bill To
-  doc.setFontSize(8);
+  doc.setFontSize(8.5);
   doc.setTextColor(148, 163, 184);
-  doc.setFont("helvetica", "bold");
+  setTimes("bold");
   doc.text("BILL TO / CUSTOMER DETAILS:", margin + 4, y + 5);
 
-  doc.setFontSize(9.5);
+  doc.setFontSize(10);
   doc.setTextColor(15, 23, 42);
-  doc.text(String(order.customerName || "Customer"), margin + 4, y + 10.5);
+  printSmart(String(order.customerName || "Customer"), margin + 4, y + 10.5, {}, "bold");
 
-  doc.setFontSize(8.5);
-  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
-  doc.text(`Phone: ${order.customerPhone || "N/A"}`, margin + 4, y + 15.5);
+  printSmart(`Phone: ${order.customerPhone || "N/A"}`, margin + 4, y + 15.5, {}, "normal");
 
-  const addressLines = doc.splitTextToSize(`Address: ${order.deliveryAddress || "N/A"}`, midX - margin - 8);
+  const addressText = `Address: ${order.deliveryAddress || "N/A"}`;
+  if (hasBengali(addressText)) {
+    setBengali("normal");
+  } else {
+    setTimes("normal");
+  }
+  const addressLines = doc.splitTextToSize(addressText, midX - margin - 8);
   doc.text(addressLines.slice(0, 2), margin + 4, y + 20);
 
   // Meta Right
-  doc.setFontSize(8);
+  doc.setFontSize(8.5);
   doc.setTextColor(148, 163, 184);
-  doc.setFont("helvetica", "bold");
+  setTimes("bold");
   doc.text("PAYMENT & DELIVERY:", midX + 4, y + 5);
 
-  doc.setFontSize(8.5);
-  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
   doc.setTextColor(15, 23, 42);
   const isCod = order.payment?.paymentMethod === "COD" || !order.payment?.paymentMethod;
-  doc.text(`Method: ${isCod ? "Cash on Delivery (COD)" : String(order.payment?.paymentMethod || "COD")}`, midX + 4, y + 10.5);
+  printSmart(`Method: ${isCod ? "Cash on Delivery (COD)" : String(order.payment?.paymentMethod || "COD")}`, midX + 4, y + 10.5);
 
   const isInside = order.deliveryZone === "INSIDE_DHAKA";
-  doc.text(`Zone: ${isInside ? "Inside Dhaka" : "Outside Dhaka"}`, midX + 4, y + 15.5);
-  doc.text(`Payment Status: ${order.paymentStatus || "PENDING"}`, midX + 4, y + 20);
+  printSmart(`Zone: ${isInside ? "Inside Dhaka" : "Outside Dhaka"}`, midX + 4, y + 15.5);
+  printSmart(`Payment Status: ${order.paymentStatus || "PENDING"}`, midX + 4, y + 20);
 
   y += boxHeight + 8;
 
@@ -628,8 +665,8 @@ function generateJsPdfFallback(order: any): Buffer {
   doc.setFillColor(241, 245, 249);
   doc.roundedRect(margin, y, tableWidth, 8, 1.5, 1.5, "F");
 
-  doc.setFontSize(8);
-  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  setTimes("bold");
   doc.setTextColor(71, 85, 105);
   doc.text("#", colX.idx, y + 5.5);
   doc.text("ITEM DESCRIPTION", colX.item, y + 5.5);
@@ -642,26 +679,32 @@ function generateJsPdfFallback(order: any): Buffer {
 
   // Rows
   const items = order.items || [];
-  doc.setFontSize(8.5);
-  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
   items.forEach((item: any, i: number) => {
     const rowY = y + 5;
     const unitPrice = Number(item.unitPrice || 0);
     const qty = Number(item.quantity || 1);
     const totalPrice = Number(item.totalPrice || unitPrice * qty);
 
+    setTimes("normal");
     doc.setTextColor(148, 163, 184);
     doc.text(String(i + 1), colX.idx, rowY);
 
     doc.setTextColor(15, 23, 42);
     const rawProdName = String(item.productName || item.product?.name || "Product");
-    const prodName = doc.splitTextToSize(rawProdName, 78);
-    doc.text(prodName[0] || "", colX.item, rowY);
+    if (hasBengali(rawProdName)) {
+      setBengali("normal");
+    } else {
+      setTimes("normal");
+    }
+    const prodNameLines = doc.splitTextToSize(rawProdName, 78);
+    doc.text(prodNameLines[0] || "", colX.item, rowY);
 
     doc.setTextColor(100, 116, 139);
     const rawVariant = String(item.variantName || item.variant?.variantName || "Standard");
-    doc.text(rawVariant, colX.variant, rowY);
+    printSmart(rawVariant, colX.variant, rowY);
 
+    setTimes("normal");
     doc.setTextColor(15, 23, 42);
     doc.text(String(qty), colX.qty, rowY, { align: "center" });
     doc.text(`${unitPrice.toLocaleString("en-US")} TK`, colX.unitPrice, rowY, { align: "right" });
@@ -683,7 +726,8 @@ function generateJsPdfFallback(order: any): Buffer {
   const mathX = pageWidth - margin;
   const labelX = pageWidth - margin - 55;
 
-  doc.setFontSize(8.5);
+  doc.setFontSize(9);
+  setTimes("normal");
   doc.setTextColor(100, 116, 139);
   doc.text("Subtotal:", labelX, y + 4);
   doc.setTextColor(15, 23, 42);
@@ -695,7 +739,7 @@ function generateJsPdfFallback(order: any): Buffer {
   doc.text(deliveryCharge === 0 ? "FREE (0 TK)" : `${deliveryCharge.toLocaleString("en-US")} TK`, mathX, y + 9, { align: "right" });
 
   doc.setTextColor(100, 116, 139);
-  doc.text("Discount (ছাড়):", labelX, y + 14);
+  doc.text("Discount (Chhar):", labelX, y + 14);
   if (discount > 0) {
     doc.setTextColor(22, 163, 74);
     doc.text(`-${discount.toLocaleString("en-US")} TK`, mathX, y + 14, { align: "right" });
@@ -708,31 +752,31 @@ function generateJsPdfFallback(order: any): Buffer {
   doc.setDrawColor(226, 232, 240);
   doc.line(labelX, y + 13 + offset, mathX, y + 13 + offset);
 
-  // Grand Total
-  doc.setFontSize(10);
-  doc.setFont("helvetica", "bold");
+  // Grand Total in Times Bold
+  doc.setFontSize(10.5);
+  setTimes("bold");
   doc.setTextColor(15, 23, 42);
   doc.text("Grand Total:", labelX, y + 19 + offset);
 
-  doc.setFontSize(13);
+  doc.setFontSize(13.5);
   doc.setTextColor(234, 88, 12);
   doc.text(`${grandTotal.toLocaleString("en-US")} TK`, mathX, y + 19 + offset, { align: "right" });
 
   y += 34 + offset;
 
-  // Footer
+  // Footer in Times New Roman
   doc.setDrawColor(226, 232, 240);
   doc.line(margin, y, pageWidth - margin, y);
   y += 7;
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
+  setTimes("normal");
+  doc.setFontSize(8.5);
   doc.setTextColor(148, 163, 184);
   doc.text("Computer generated official cash memo. Thank you for choosing Grihokathon!", margin, y);
 
   const sigX = pageWidth - margin - 35;
   doc.line(sigX - 10, y + 2, pageWidth - margin, y + 2);
-  doc.setFontSize(7.5);
+  doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text("Authorized Signature", sigX + 10, y + 6, { align: "center" });
 

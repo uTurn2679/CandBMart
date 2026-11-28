@@ -125,7 +125,11 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({ order, onClose }) =>
         </div>
 
         {/* Printable & Downloadable Invoice Body */}
-        <div ref={invoiceRef} className="p-8 sm:p-12 print:p-6 bg-white space-y-8 text-zinc-900 printable-area invoice-print-root">
+        <div
+          ref={invoiceRef}
+          style={{ fontFamily: "'Times New Roman', 'Noto Sans Bengali', Times, 'Hind Siliguri', serif" }}
+          className="p-8 sm:p-12 print:p-6 bg-white space-y-8 text-zinc-900 printable-area invoice-print-root"
+        >
           
           {/* Brand & Invoice Header */}
           <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b border-zinc-200 pb-6">
