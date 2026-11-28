@@ -89,20 +89,18 @@ export default function SignInPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: userIdentifier, password: userPassword }),
+        body: JSON.stringify({
+          identifier: userIdentifier,
+          password: userPassword,
+          portal: "USER",
+        }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setSuccessMsg("লগইন সফল হয়েছে! আপনাকে নিয়ে যাওয়া হচ্ছে...");
+        setSuccessMsg("কাস্টমার লগইন সফল হয়েছে! আপনাকে নিয়ে যাওয়া হচ্ছে...");
         await refreshUser();
         setTimeout(() => {
-          if (data.user?.role === "ADMIN") {
-            router.push("/admin");
-          } else if (data.user?.role === "MODERATOR") {
-            router.push("/moderator");
-          } else {
-            router.push("/");
-          }
+          router.push("/");
         }, 500);
       } else {
         setErrorMsg(data.error || "লগইন ব্যর্থ হয়েছে। মোবাইল নম্বর ও পাসওয়ার্ড যাচাই করুন।");
@@ -129,19 +127,14 @@ export default function SignInPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: staffIdentifier, password: staffPassword }),
+        body: JSON.stringify({
+          identifier: staffIdentifier,
+          password: staffPassword,
+          portal: "STAFF",
+        }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        // Enforce that only moderators and admins can log in through the Staff portal
-        if (data.user?.role !== "MODERATOR" && data.user?.role !== "ADMIN") {
-          setErrorMsg(
-            "এই পোর্টালটি শুধুমাত্র মডারেটর ও অ্যাডমিনদের জন্য সংরক্ষিত। সাধারণ কাস্টমার অ্যাকাউন্টের জন্য 'ইউজার লগইন' ট্যাব ব্যবহার করুন।"
-          );
-          setLoading(false);
-          return;
-        }
-
         setSuccessMsg(
           data.user?.role === "ADMIN"
             ? "অ্যাডমিন লগইন সফল! অ্যাডমিন প্যানেলে নিয়ে যাওয়া হচ্ছে..."
