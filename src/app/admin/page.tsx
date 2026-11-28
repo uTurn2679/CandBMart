@@ -1380,26 +1380,30 @@ export default function AdminDashboard() {
                     </div>
                     
                     <div className="space-y-2.5">
-                      {/* 1. Primary Courier Dispatch Buttons */}
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleSendToSteadfast(selectedOrder.id)}
-                          disabled={sendingToSteadfast || selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED"}
-                          className="bg-[#1da086] hover:bg-[#16856f] text-white p-2.5 rounded-xl text-xs font-black transition shadow-md shadow-[#1da086]/20 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                        >
-                          {sendingToSteadfast ? "স্টেডফাস্টে পাঠানো হচ্ছে..." : "📦 Send to Steadfast"}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleSendToPathao(selectedOrder.id)}
-                          disabled={sendingToPathao || selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED"}
-                          className="bg-[#e2136e] hover:bg-[#c70f60] text-white p-2.5 rounded-xl text-xs font-black transition shadow-md shadow-[#e2136e]/20 flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                        >
-                          {sendingToPathao ? "পাঠাওতে পাঠানো হচ্ছে..." : "🚀 Send to Pathao"}
-                        </button>
-                      </div>
+                      {/* 1. Primary Steadfast Dispatch Button */}
+                      <button
+                        type="button"
+                        onClick={() => handleSendToSteadfast(selectedOrder.id)}
+                        disabled={sendingToSteadfast || selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED"}
+                        className="w-full bg-[#1da086] hover:bg-[#16856f] text-white p-3 rounded-xl text-sm font-black transition shadow-md shadow-[#1da086]/25 flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                      >
+                        {sendingToSteadfast ? (
+                          <>
+                            <RefreshCw size={16} className="animate-spin" />
+                            <span>স্টেডফাস্টে পাঠানো হচ্ছে...</span>
+                          </>
+                        ) : selectedOrder.orderStatus === "SHIPPED" || selectedOrder.orderStatus === "DELIVERED" ? (
+                          <>
+                            <CheckCircle size={16} />
+                            <span>ইতিমধ্যে স্টেডফাস্টে পাঠানো হয়েছে ({selectedOrder.orderStatus})</span>
+                          </>
+                        ) : (
+                          <>
+                            <Truck size={16} />
+                            <span>📦 Send to Steadfast (স্টেডফাস্টে পাঠান)</span>
+                          </>
+                        )}
+                      </button>
 
                       {/* 2. Order Confirmation / Status Action */}
                       <div className="grid grid-cols-2 gap-2">
@@ -1408,7 +1412,7 @@ export default function AdminDashboard() {
                             type="button"
                             onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "PROCESSING" })}
                             disabled={statusUpdateLoading}
-                            className="bg-orange-50 hover:bg-orange-100 text-brand-orange border border-orange-200 p-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+                            className="bg-orange-50 hover:bg-orange-100 text-brand-orange border border-orange-200 p-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <CheckCircle size={13} />
                             <span>কনফার্ম ও প্রসেস</span>
@@ -1419,7 +1423,7 @@ export default function AdminDashboard() {
                           type="button"
                           onClick={() => handleUpdateOrder(selectedOrder.id, { orderStatus: "CANCELLED" })}
                           disabled={statusUpdateLoading || selectedOrder.orderStatus === "CANCELLED"}
-                          className={`bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
+                          className={`bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 p-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
                             selectedOrder.orderStatus === "PENDING" ? "" : "col-span-2"
                           }`}
                         >
@@ -1428,9 +1432,9 @@ export default function AdminDashboard() {
                       </div>
 
                       {/* 3. Automatic Status Info Note */}
-                      <div className="p-2.5 bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 rounded-xl text-[11px] text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-2">
-                        <CheckCircle size={14} className="text-emerald-600 shrink-0" />
-                        <span>কুরিয়ারে পার্সেল পাঠানোর পর <strong>Out for Delivery</strong> এবং <strong>Delivered</strong> স্ট্যাটাস স্টেডফাস্ট হতে স্বয়ংক্রিয়ভাবে আপডেট হবে।</span>
+                      <div className="p-3 bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-2.5">
+                        <CheckCircle size={16} className="text-emerald-600 shrink-0" />
+                        <span>স্টেডফাস্টে পাঠানোর পর <strong>Out for Delivery</strong> এবং <strong>Delivered</strong> স্ট্যাটাস স্বয়ংক্রিয়ভাবে আপডেট হবে। ম্যানুয়াল পরিবর্তনের প্রয়োজন নেই।</span>
                       </div>
 
                       <div>
