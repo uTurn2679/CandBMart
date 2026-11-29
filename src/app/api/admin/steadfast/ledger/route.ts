@@ -6,22 +6,6 @@ export const dynamic = "force-dynamic";
 
 const STEADFAST_BASE_URL = "https://portal.packzy.com/api/v1";
 
-interface SteadfastDeliveryItem {
-  consignment_id: number;
-  invoice: string;
-  tracking_code: string;
-  recipient_name: string;
-  recipient_phone: string;
-  recipient_address: string;
-  cod_amount: number;
-  status: string;
-  note: string;
-  created_at: string;
-  updated_at: string;
-  payment_id: string;
-  payment_method: string;
-}
-
 export async function GET(request: Request) {
   try {
     const user = await getCurrentUser();
@@ -30,10 +14,11 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const queryPage = parseInt(searchParams.get("page") || "1", 10);
+    const daysParam = parseInt(searchParams.get("days") || "1", 10);
     const querySearch = (searchParams.get("search") || "").trim().toLowerCase();
 
-    // 1. Get credentials from DB or defaults
+    // 1. Fetch Live Current Balance directly from Steadfast
+    let currentBalance = 0;
     let apiKey = "jptvehnmm3jz6y18ohbyrwtx14ey0avt";
     let secretKey = "8kbx087tc3hny5yz25mp7ybn";
 
@@ -48,20 +33,15 @@ export async function GET(request: Request) {
       if (secretKeySetting?.value) secretKey = secretKeySetting.value.trim();
     } catch {}
 
-    const headers = {
-      "Api-Key": apiKey,
-      "Secret-Key": secretKey,
-      "Content-Type": "application/json",
-      Accept: "application/json",
-    };
-
-    // 2. Fetch Live Balance
-    let currentBalance = 0;
     try {
       const balanceRes = await fetch(`${STEADFAST_BASE_URL}/get_balance`, {
         method: "GET",
-        headers,
-        next: { revalidate: 30 },
+        headers: {
+          "Api-Key": apiKey,
+          "Secret-Key": secretKey,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
       });
       if (balanceRes.ok) {
         const balanceJson = await balanceRes.json();
@@ -71,140 +51,121 @@ export async function GET(request: Request) {
       console.warn("Failed to fetch balance from Steadfast:", balErr);
     }
 
-    // 3. Fetch summary of all payment batches across first 25 pages in parallel
-    // To calculate lifetime COD, total charges, total settled amount
-    let totalBatches = 0;
-    let totalCodAmount = 0;
-    let totalCharges = 0;
-    let totalPaidOut = 0;
-    let allBatchesList: any[] = [];
+    // 2. Calculate Start Date for the selected timeframe (1 / 7 / 30 days)
+    const now = new Date();
+    let startDate: Date;
 
-    // Fetch pages 1 to 25 concurrently in chunks of 5
-    let chunkStart = 1;
-    while (chunkStart <= 25) {
-      const pageNumbers = [chunkStart, chunkStart + 1, chunkStart + 2, chunkStart + 3, chunkStart + 4];
-      const pageResponses = await Promise.all(
-        pageNumbers.map((p) =>
-          fetch(`${STEADFAST_BASE_URL}/payments?page=${p}`, {
-            method: "GET",
-            headers,
-            next: { revalidate: 60 },
-          }).then((r) => (r.ok ? r.json() : { payments: [] })).catch(() => ({ payments: [] }))
-        )
-      );
+    if (daysParam === 1) {
+      // Last 1 Day / Today (since 00:00:00 of today)
+      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+    } else {
+      // 7 or 30 days
+      startDate = new Date(now.getTime() - daysParam * 24 * 60 * 60 * 1000);
+    }
 
-      let reachedEnd = false;
-      for (const res of pageResponses) {
-        const list = Array.isArray(res.payments)
-          ? res.payments
-          : Array.isArray(res.payments?.data)
-          ? res.payments.data
-          : [];
+    // 3. Load orders in this timeframe
+    const orders = await prisma.order.findMany({
+      where: {
+        createdAt: { gte: startDate },
+      },
+      select: {
+        id: true,
+        orderNumber: true,
+        customerName: true,
+        customerPhone: true,
+        deliveryAddress: true,
+        totalAmount: true,
+        orderStatus: true,
+        paymentStatus: true,
+        createdAt: true,
+        items: {
+          select: {
+            productName: true,
+            quantity: true,
+            unitPrice: true,
+            totalPrice: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
-        if (!list || list.length === 0) {
-          reachedEnd = true;
-          break;
-        }
+    // 4. Calculate Delivered, Cancelled/Returned, and Pending for this timeframe
+    let deliveredCount = 0;
+    let deliveredAmount = 0;
+    let cancelledCount = 0;
+    let cancelledAmount = 0;
+    let pendingCount = 0;
+    let pendingAmount = 0;
 
-        allBatchesList.push(...list);
-        if (list.length < 10) {
-          reachedEnd = true;
-          break;
-        }
+    const formattedList = [];
+
+    for (const ord of orders) {
+      const s = String(ord.orderStatus || "").toUpperCase();
+      const amt = Number(ord.totalAmount || 0);
+
+      const isDelivered = s === "DELIVERED";
+      const isCancelled = s === "CANCELLED" || s === "RETURNED" || s === "FAILED";
+      const isPending = !isDelivered && !isCancelled;
+
+      if (isDelivered) {
+        deliveredCount++;
+        deliveredAmount += amt;
+      } else if (isCancelled) {
+        cancelledCount++;
+        cancelledAmount += amt;
+      } else {
+        pendingCount++;
+        pendingAmount += amt;
       }
 
-      if (reachedEnd) break;
-      chunkStart += 5;
-    }
+      const itemsSummary = (ord.items || [])
+        .map((it) => `${it.productName} (x${it.quantity})`)
+        .join(", ");
 
-    totalBatches = allBatchesList.length;
-    for (const b of allBatchesList) {
-      totalCodAmount += parseFloat(b.amount || 0);
-      totalCharges += parseFloat(b.charges || 0);
-      totalPaidOut += parseFloat(b.total || 0);
-    }
+      const itemRecord = {
+        id: ord.id,
+        orderNumber: ord.orderNumber,
+        customerName: ord.customerName || "Customer",
+        customerPhone: ord.customerPhone || "N/A",
+        deliveryAddress: ord.deliveryAddress || "বাংলাদেশ",
+        totalAmount: amt,
+        orderStatus: ord.orderStatus,
+        paymentStatus: ord.paymentStatus,
+        itemsSummary: itemsSummary || "পার্সেল আইটেম",
+        createdAt: ord.createdAt,
+        type: isDelivered ? "DELIVERED" : isCancelled ? "CANCELLED" : "PENDING",
+      };
 
-    // 4. For detailed consignment deliveries: fetch consignments for the current requested page
-    // Each page inspects 3-5 batches to provide a rich list of deliveries
-    const batchesPerPage = 4;
-    const startIdx = (queryPage - 1) * batchesPerPage;
-    const pagedBatches = allBatchesList.slice(startIdx, startIdx + batchesPerPage);
-
-    const detailedBatchData = await Promise.all(
-      pagedBatches.map(async (b) => {
-        const bId = b.payment_id || b.id;
-        if (!bId) return [];
-        try {
-          const bRes = await fetch(`${STEADFAST_BASE_URL}/payments/${bId}`, {
-            method: "GET",
-            headers,
-            next: { revalidate: 120 },
-          });
-          if (!bRes.ok) return [];
-          const bJson = await bRes.json();
-          const consignments = bJson.payment?.consignments || [];
-          return consignments.map((c: any) => ({
-            consignment_id: c.consignment_id,
-            invoice: c.invoice || `INV-${c.consignment_id}`,
-            tracking_code: c.tracking_code || "",
-            recipient_name: c.recipient_name || "সম্মানিত গ্রাহক",
-            recipient_phone: c.recipient_phone || "",
-            recipient_address: c.recipient_address || "বাংলাদেশ",
-            cod_amount: parseFloat(c.cod_amount) || 0,
-            status: c.status || "delivered",
-            note: c.note || "",
-            created_at: c.created_at,
-            updated_at: c.updated_at,
-            payment_id: b.payment_id,
-            payment_method: b.method || "Nagad",
-          }));
-        } catch {
-          return [];
+      // Search filter if provided
+      if (querySearch) {
+        const matches =
+          itemRecord.orderNumber.toLowerCase().includes(querySearch) ||
+          itemRecord.customerPhone.toLowerCase().includes(querySearch) ||
+          itemRecord.customerName.toLowerCase().includes(querySearch) ||
+          itemRecord.deliveryAddress.toLowerCase().includes(querySearch);
+        if (matches) {
+          formattedList.push(itemRecord);
         }
-      })
-    );
-
-    let deliveries: SteadfastDeliveryItem[] = detailedBatchData.flat();
-
-    // Filter by search query if specified
-    if (querySearch) {
-      deliveries = deliveries.filter(
-        (d) =>
-          d.recipient_phone.toLowerCase().includes(querySearch) ||
-          d.recipient_name.toLowerCase().includes(querySearch) ||
-          d.tracking_code.toLowerCase().includes(querySearch) ||
-          d.invoice.toLowerCase().includes(querySearch) ||
-          d.recipient_address.toLowerCase().includes(querySearch)
-      );
+      } else {
+        formattedList.push(itemRecord);
+      }
     }
-
-    const totalPages = Math.ceil(allBatchesList.length / batchesPerPage);
 
     return NextResponse.json({
       success: true,
-      summary: {
-        currentBalance,
-        totalCodAmount,
-        totalCharges,
-        totalPaidOut,
-        totalBatches,
-        estimatedTotalDeliveries: totalBatches * 3, // average ~3-4 consignments per batch
+      timeframeDays: daysParam,
+      currentBalance,
+      metrics: {
+        deliveredCount,
+        deliveredAmount,
+        cancelledCount,
+        cancelledAmount,
+        pendingCount,
+        pendingAmount,
+        totalOrders: orders.length,
       },
-      pagination: {
-        page: queryPage,
-        totalPages: totalPages || 1,
-        totalBatches,
-      },
-      deliveries,
-      recentBatches: allBatchesList.slice(0, 10).map((b) => ({
-        payment_id: b.payment_id,
-        amount: parseFloat(b.amount || 0),
-        charges: parseFloat(b.charges || 0),
-        total: parseFloat(b.total || 0),
-        method: b.method,
-        status_label: b.status_label,
-        paid_at: b.paid_at || b.created_at,
-      })),
+      orders: formattedList,
     });
   } catch (error: any) {
     console.error("Steadfast ledger route error:", error);
