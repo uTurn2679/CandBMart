@@ -2743,6 +2743,25 @@ export default function AdminDashboard() {
                       className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl p-2.5 outline-none focus:border-brand-orange transition"
                     />
                   </div>
+
+                  {/* Steadfast Webhook URL Display */}
+                  <div className="col-span-1 md:col-span-2 p-3.5 rounded-2xl bg-orange-50/80 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900/60 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-brand-orange flex items-center gap-1.5">
+                        <Truck size={14} />
+                        Steadfast রিয়েল-টাইম লাইভ ওয়েবহুক (Webhook URL)
+                      </span>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-600 text-white">অটো-সিঙ্ক সক্রিয়</span>
+                    </div>
+                    <p className="text-[11px] text-zinc-600 dark:text-zinc-400 mt-1">
+                      Steadfast অ্যাপ বা প্যানেলে পার্সেলের ডেলিভারি স্ট্যাটাস পরিবর্তন হওয়ার সাথে সাথে ওয়েবসাইটে রিয়েল-টাইমে অটোমেটিক আপডেট হতে নিচের Webhook URL-টি কপি করে আপনার Steadfast মার্চেন্ট প্যানেলের Settings &gt; Webhook এ পেস্ট করুন:
+                    </p>
+                    <div className="mt-2 flex items-center gap-2">
+                      <code className="flex-1 bg-white dark:bg-zinc-900 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 font-mono text-[11px] select-all text-zinc-900 dark:text-zinc-100">
+                        {typeof window !== "undefined" ? `${window.location.origin}/api/webhooks/steadfast` : "https://yourdomain.com/api/webhooks/steadfast"}
+                      </code>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Pathao Courier Configuration */}
