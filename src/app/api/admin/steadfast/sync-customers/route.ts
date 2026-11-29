@@ -39,65 +39,87 @@ export async function POST() {
 
     const host = "https://portal.packzy.com/api/v1";
 
-    // 2. Fetch all payment batches with pagination
-    let page = 1;
-    let hasMorePages = true;
+    // 2. Fetch recent payment batches (pages 1 to 15 in parallel chunks)
     let allPaymentBatches: any[] = [];
+    let pageChunk = 1;
 
-    while (hasMorePages && page <= 50) {
-      const res = await fetch(`${host}/payments?page=${page}`, {
-        method: "GET",
-        headers,
-      });
+    while (pageChunk <= 15) {
+      const pages = [pageChunk, pageChunk + 1, pageChunk + 2];
+      const pageResults = await Promise.all(
+        pages.map((p) =>
+          fetch(`${host}/payments?page=${p}`, {
+            method: "GET",
+            headers,
+          })
+            .then((res) => (res.ok ? res.json() : { payments: [] }))
+            .catch(() => ({ payments: [] }))
+        )
+      );
 
-      if (!res.ok) {
-        console.warn(`Failed to fetch payments page ${page}: HTTP ${res.status}`);
-        break;
+      let reachedEnd = false;
+      for (const json of pageResults) {
+        const paymentsData = Array.isArray(json.payments)
+          ? json.payments
+          : Array.isArray(json.payments?.data)
+          ? json.payments.data
+          : [];
+
+        if (!paymentsData || paymentsData.length === 0) {
+          reachedEnd = true;
+          break;
+        }
+
+        allPaymentBatches.push(...paymentsData);
+        if (paymentsData.length < 10) {
+          reachedEnd = true;
+          break;
+        }
       }
 
-      const json = await res.json();
-      const paymentsData = Array.isArray(json.payments)
-        ? json.payments
-        : Array.isArray(json.payments?.data)
-        ? json.payments.data
-        : [];
-
-      if (!paymentsData || paymentsData.length === 0) {
-        hasMorePages = false;
-        break;
-      }
-
-      allPaymentBatches.push(...paymentsData);
-
-      // If less than 10 batches on the page, we reached the end
-      if (paymentsData.length < 10) {
-        hasMorePages = false;
-      } else {
-        page++;
-      }
+      if (reachedEnd) break;
+      pageChunk += 3;
     }
 
-    // 3. For each payment batch, retrieve all consignments
+    // 3. For each batch, fetch consignments concurrently in chunks of 5
     let totalConsignments = 0;
     let newOrdersCreated = 0;
     let existingOrdersUpdated = 0;
     const uniquePhones = new Set<string>();
 
-    for (const batch of allPaymentBatches) {
-      const batchId = batch.payment_id || batch.id;
-      if (!batchId) continue;
+    // Load existing order numbers in memory for ultra-fast checks
+    const existingOrdersList = await prisma.order.findMany({
+      select: { id: true, orderNumber: true },
+    });
+    const existingOrderMap = new Map<string, string>();
+    for (const o of existingOrdersList) {
+      existingOrderMap.set(o.orderNumber, o.id);
+    }
 
-      try {
-        const batchRes = await fetch(`${host}/payments/${batchId}`, {
-          method: "GET",
-          headers,
-        });
+    // Process batches in chunks of 6 to prevent connection saturation
+    const chunkSize = 6;
+    for (let i = 0; i < allPaymentBatches.length; i += chunkSize) {
+      const batchSlice = allPaymentBatches.slice(i, i + chunkSize);
 
-        if (!batchRes.ok) continue;
+      const batchResults = await Promise.all(
+        batchSlice.map(async (batch) => {
+          const batchId = batch.payment_id || batch.id;
+          if (!batchId) return [];
+          try {
+            const batchRes = await fetch(`${host}/payments/${batchId}`, {
+              method: "GET",
+              headers,
+            });
+            if (!batchRes.ok) return [];
+            const batchJson = await batchRes.json();
+            return batchJson.payment?.consignments || [];
+          } catch {
+            return [];
+          }
+        })
+      );
 
-        const batchJson = await batchRes.json();
-        const consignments = batchJson.payment?.consignments || [];
-
+      // Process consignments from this chunk
+      for (const consignments of batchResults) {
         for (const c of consignments) {
           totalConsignments++;
 
@@ -126,13 +148,10 @@ export async function POST() {
 
           const createdAtDate = c.created_at ? new Date(c.created_at) : new Date();
 
-          // Check if order already exists in our database
-          const existingOrder = await prisma.order.findUnique({
-            where: { orderNumber: orderNum },
-          });
+          const existingId = existingOrderMap.get(orderNum);
 
-          if (!existingOrder) {
-            await prisma.order.create({
+          if (!existingId) {
+            const created = await prisma.order.create({
               data: {
                 orderNumber: orderNum,
                 customerName: c.recipient_name || "সম্মানিত কাস্টমার",
@@ -158,29 +177,27 @@ export async function POST() {
                 },
               },
             });
+            existingOrderMap.set(orderNum, created.id);
             newOrdersCreated++;
           } else {
-            // Update status and recipient info
             await prisma.order.update({
-              where: { id: existingOrder.id },
+              where: { id: existingId },
               data: {
                 orderStatus,
                 paymentStatus,
-                customerName: c.recipient_name || existingOrder.customerName,
-                deliveryAddress: recipientAddress || existingOrder.deliveryAddress,
+                customerName: c.recipient_name || undefined,
+                deliveryAddress: recipientAddress || undefined,
               },
             });
             existingOrdersUpdated++;
           }
         }
-      } catch (batchErr) {
-        console.error(`Error processing payment batch ${batchId}:`, batchErr);
       }
     }
 
     return NextResponse.json({
       success: true,
-      message: `Steadfast থেকে সর্বমোট ${totalConsignments}টি পার্সেলের তথ্য সিঙ্ক করা হয়েছে!`,
+      message: `Steadfast থেকে সর্বমোট ${totalConsignments}টি পার্সেলের তথ্য ও ডেলিভারি হিসাব সফলভাবে সিঙ্ক করা হয়েছে!`,
       data: {
         totalBatches: allPaymentBatches.length,
         totalConsignments,

@@ -8,6 +8,7 @@ import CustomersManagement from "@/components/admin/CustomersManagement";
 import CourierCheckWidget from "@/components/admin/CourierCheckWidget";
 import ModeratorTracking from "@/components/admin/ModeratorTracking";
 import InvoiceModal from "@/components/InvoiceModal";
+import SteadfastLedger from "@/components/admin/SteadfastLedger";
 import { useAuth } from "@/context/AuthContext";
 import {
   ListOrdered,
@@ -44,8 +45,8 @@ export default function AdminDashboard() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
-  // Tab navigation: "ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS" | "MODERATORS"
-  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS" | "MODERATORS">("ANALYTICS");
+  // Tab navigation: "ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS" | "MODERATORS" | "STEADFAST"
+  const [activeTab, setActiveTab] = useState<"ANALYTICS" | "ORDERS" | "CUSTOMERS" | "PRODUCTS" | "COUPONS" | "SETTINGS" | "OFFER_ZONE" | "REVIEWS" | "MODERATORS" | "STEADFAST">("ANALYTICS");
 
   // Reviews Tab state
   const [allReviews, setAllReviews] = useState<any[]>([]);
@@ -1029,6 +1030,19 @@ export default function AdminDashboard() {
             )}
           </button>
 
+          {/* Steadfast Courier Deliveries & Accounting (Admin & Moderator) */}
+          <button
+            onClick={() => setActiveTab("STEADFAST")}
+            className={`px-4 py-2.5 text-xs font-extrabold rounded-2xl flex items-center gap-2 transition whitespace-nowrap shrink-0 ${
+              activeTab === "STEADFAST"
+                ? "bg-brand-orange text-white shadow-md shadow-brand-orange/20"
+                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 border border-zinc-200/60 dark:border-zinc-800"
+            }`}
+          >
+            <Truck size={16} />
+            <span>স্টেডফাস্ট ডেলিভারি ও হিসাব (Steadfast)</span>
+          </button>
+
           {/* Moderator Track (Admin Only) */}
           {isAdmin && (
             <button
@@ -1131,8 +1145,14 @@ export default function AdminDashboard() {
 
         {/* ================================== TAB 0: ANALYTICS & PROFIT ================================== */}
         {isAdmin && activeTab === "ANALYTICS" && (
-          <AnalyticsDashboard onOpenModerators={() => setActiveTab("MODERATORS")} />
+          <AnalyticsDashboard
+            onOpenModerators={() => setActiveTab("MODERATORS")}
+            onOpenSteadfast={() => setActiveTab("STEADFAST")}
+          />
         )}
+
+        {/* ================================== TAB: STEADFAST COURIER LEDGER ================================== */}
+        {activeTab === "STEADFAST" && <SteadfastLedger />}
 
         {/* ================================== TAB 1: ORDERS LISTINGS (MODERATOR STYLE) ================================== */}
         {activeTab === "ORDERS" && (

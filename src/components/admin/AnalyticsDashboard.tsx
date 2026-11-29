@@ -210,9 +210,10 @@ function SvgDonutChart({
 
 interface AnalyticsDashboardProps {
   onOpenModerators?: () => void;
+  onOpenSteadfast?: () => void;
 }
 
-export default function AnalyticsDashboard({ onOpenModerators }: AnalyticsDashboardProps = {}) {
+export default function AnalyticsDashboard({ onOpenModerators, onOpenSteadfast }: AnalyticsDashboardProps = {}) {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -417,6 +418,18 @@ export default function AnalyticsDashboard({ onOpenModerators }: AnalyticsDashbo
             >
               <UserCheck size={14} className="text-brand-orange" />
               <span>মডারেটর ট্র্যাকিং (Moderator Track)</span>
+            </button>
+          )}
+
+          {/* Steadfast Deliveries Ledger Button */}
+          {onOpenSteadfast && (
+            <button
+              onClick={onOpenSteadfast}
+              className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/40 dark:hover:bg-orange-900/50 text-brand-orange border border-orange-200/80 dark:border-orange-900/60 text-xs font-black transition cursor-pointer shadow-xs"
+              title="Steadfast কুরিয়ার ডেলিভারি ও লেনদেনের সম্পূর্ণ হিসাব দেখুন"
+            >
+              <Truck size={14} className="text-brand-orange" />
+              <span>স্টেডফাস্ট ডেলিভারি হিসাব (Steadfast Ledger)</span>
             </button>
           )}
 
@@ -709,10 +722,20 @@ export default function AnalyticsDashboard({ onOpenModerators }: AnalyticsDashbo
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 pt-1 text-xs">
           
           {/* Gross Revenue (+) */}
-          <div className="p-3.5 rounded-2xl bg-white border border-zinc-200 shadow-xs hover:border-emerald-300 transition">
-            <span className="text-zinc-900 block text-[11px] font-black uppercase flex items-center gap-1">
-              <DollarSign size={13} className="text-emerald-600" />
-              সফল ডেলিভারি বিক্রি (+)
+          <div
+            onClick={onOpenSteadfast}
+            className={`p-3.5 rounded-2xl bg-white border border-zinc-200 shadow-xs hover:border-emerald-300 transition ${
+              onOpenSteadfast ? "cursor-pointer hover:shadow-md" : ""
+            }`}
+          >
+            <span className="text-zinc-900 block text-[11px] font-black uppercase flex items-center justify-between">
+              <span className="flex items-center gap-1">
+                <DollarSign size={13} className="text-emerald-600" />
+                সফল ডেলিভারি বিক্রি (+)
+              </span>
+              {onOpenSteadfast && (
+                <span className="text-[9px] font-black text-brand-orange hover:underline">খতিয়ান &rarr;</span>
+              )}
             </span>
             <span className="text-lg font-black text-emerald-600 mt-1 block">
               ৳{currentSegment.grossRevenue.toLocaleString()}
